@@ -1,0 +1,253 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63730f2875763d64291bf177d46883cb, type: 3}
+  m_Name: Level_32
+  m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
+  levelName: Level_32
+  displayName: "Roofline"
+  displayNameTr: "Çatı Sırtı"
+  playerHint: "The high plate is close to the exit on the map, but the drop beneath it is too deep. Look for the middle terrace on the return."
+  playerHintTr: "Yukarıdaki basınç plakası haritada çıkışa yakın görünür ama oradan doğrudan aşağı inemezsin. Dönüşte orta terasa yönel."
+  parMoves: 24
+  width: 7
+  height: 5
+  tileSize: 1
+  startPosition: {x: 0, y: 0}
+  requiredObjectives: 113
+  tiles:
+  - coordinate: {x: 0, y: 0}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 0}
+    tileType: 4
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 2}
+    tileType: 3
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 2}
+    tileType: 14
+    linkId: "ridge"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 0
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 2}
+    tileType: 15
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 4}
+    tileType: 13
+    linkId: "ridge"
+    heightLevel: 2
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 4}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 4}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 4}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 4}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "A cracked footbridge feeds a two-level ridge. The summit switch and exit bridge share a column but cannot be reached by dropping straight down."
+  verifiedSolution: "Right, Right, Right, Right, Up, Up, Up, Left, Down, Right, Right, Right, Up, Up, Left, Left, Left, Left, Right, Down, Down, Left, Left, Left"

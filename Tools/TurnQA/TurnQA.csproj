@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
+    <DefineConstants>$(DefineConstants);ENABLE_INPUT_SYSTEM;DEVELOPMENT_BUILD</DefineConstants>
+    <NoWarn>$(NoWarn);CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/LevelDesign/FloorSilhouette.cs"/>
+    <Compile Include="../../Assets/Scripts/Player/CubeFaceTracker.cs"/>
+    <Compile Include="../../Assets/Scripts/Player/CubeTurnHistory.cs"/>
+    <Compile Include="../../Assets/Scripts/Player/PlayerCubeController.cs"/>
+    <Compile Include="../../Assets/Scripts/Player/PlayerInputHandler.cs"/>
+    <Compile Include="../../Assets/Scripts/Tiles/*.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/LevelBuilder.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/LevelData.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/BoardSymbols.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/LevelCircuitBinder.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/CircuitCueText.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/LevelTileEntry.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/LevelTileType.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/PlateActivationMode.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/CampaignGamepadInput.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/GridSwipeMapping.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/ProjectedSwipePolicy.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/GamepadGridPolicy.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/GridDirectionUtility.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/CampaignRules.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/ChapterBreakAdPolicy.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/LevelManager.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/GameplayFeedback.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/ProgressManager.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/CampaignPreferences.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/PersonalRouteTape.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/PersonalRouteNotebook.cs"/>
+  </ItemGroup>
+</Project>

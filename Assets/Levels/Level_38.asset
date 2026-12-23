@@ -1,0 +1,244 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63730f2875763d64291bf177d46883cb, type: 3}
+  m_Name: Level_38
+  m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
+  levelName: Level_38
+  displayName: "Switchback Viaduct"
+  displayNameTr: "Zikzak Viyadük"
+  playerHint: "Press the low switch before the first jump. Undo an early launch. Enter the return spring from the outside edge; its landing is a plate."
+  playerHintTr: "İlk sıçramadan önce aşağıdaki düğmeye bas. Erken atlarsan hamleni geri al. Dönüş yayına dış kenardan gir; iniş yeri bir basınç plakası."
+  parMoves: 20
+  width: 7
+  height: 6
+  tileSize: 1
+  startPosition: {x: 2, y: 0}
+  requiredObjectives: 62
+  tiles:
+  - coordinate: {x: 0, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 0}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 0}
+    tileType: 8
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 0}
+    tileType: 9
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
+    tileType: 6
+    linkId: "gantry"
+    heightLevel: 0
+    requiredFace: 3
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 1}
+    tileType: 10
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 2}
+    tileType: 12
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 3}
+    tileType: 3
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 3}
+    tileType: 7
+    linkId: "gantry"
+    heightLevel: 2
+    requiredFace: 3
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 3}
+    tileType: 14
+    linkId: "bus"
+    heightLevel: 2
+    requiredFace: 4
+    plateActivationMode: 0
+    startsActive: 0
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 3}
+    tileType: 13
+    linkId: "bus"
+    heightLevel: 2
+    requiredFace: 4
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 3}
+    tileType: 8
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 4}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 4}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 5}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 5}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 5}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "Two opposite flights fold the route over itself. A low switch opens the last gate; the colored plate that raises its bridge is the second spring's actual landing, on the upper deck."
+  verifiedSolution: "Up, Left, Down, Left, Up, Right, Right, Down, Left, Up, Right, Down, Right, Up, Right, Up, Left, Left, Left, Left"

@@ -9,32 +9,19 @@ namespace CubeShift.UI
     public sealed class UIAudioFeedback : MonoBehaviour, IPointerClickHandler, ISubmitHandler
     {
         [SerializeField] private bool backSound;
-
-        public void SetBackSound(bool value)
+        public void SetBackSound(bool value) => backSound = value;
+        public void OnPointerClick(PointerEventData e)
         {
-            backSound = value;
+            if(e.button==PointerEventData.InputButton.Left && GetComponent<GuardedButton>()==null && InterfaceInputGuard.Ready)PlayAccepted();
         }
-
-        public void OnPointerClick(PointerEventData eventData)
+        public void OnSubmit(BaseEventData e)
         {
-            Play();
+            if(GetComponent<GuardedButton>()==null && InterfaceInputGuard.Ready)PlayAccepted();
         }
-
-        public void OnSubmit(BaseEventData eventData)
+        internal void PlayAccepted()
         {
-            Play();
-        }
-
-        private void Play()
-        {
-            if (backSound)
-            {
-                CubeShiftAudio.Instance.PlayUIBack();
-            }
-            else
-            {
-                CubeShiftAudio.Instance.PlayUIClick();
-            }
+            if (!isActiveAndEnabled || !TryGetComponent(out Selectable item) || !item.IsInteractable()) return;
+            if (backSound) CubeShiftAudio.Instance.PlayUIBack(); else CubeShiftAudio.Instance.PlayUIClick();
         }
     }
 }

@@ -1,0 +1,289 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63730f2875763d64291bf177d46883cb, type: 3}
+  m_Name: Level_40
+  m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
+  levelName: Level_40
+  displayName: "The Glassworks"
+  displayNameTr: "Cam Atölyesi"
+  playerHint: "The ice sends you out, but the fuse cuts that route behind you. Find the spring that carries you back toward the home gate."
+  playerHintTr: "Buz seni karşıya taşır, tek kullanımlık karo ise ardındaki yolu keser. Başladığın yakaya geri sıçratacak yayı bul."
+  parMoves: 28
+  width: 12
+  height: 5
+  tileSize: 1
+  startPosition: {x: 3, y: 2}
+  requiredObjectives: 127
+  tiles:
+  - coordinate: {x: 3, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 0}
+    tileType: 9
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 0}
+    tileType: 8
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 7, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 8, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 9, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 10, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 11, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 1}
+    tileType: 4
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 10, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 11, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 2}
+    tileType: 6
+    linkId: "hearth"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 2}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 2}
+    tileType: 10
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 2}
+    tileType: 11
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 7, y: 2}
+    tileType: 12
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 8, y: 2}
+    tileType: 15
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 9, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 10, y: 2}
+    tileType: 13
+    linkId: "glass"
+    heightLevel: 0
+    requiredFace: 3
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 11, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 4}
+    tileType: 14
+    linkId: "glass"
+    heightLevel: 0
+    requiredFace: 3
+    plateActivationMode: 0
+    startsActive: 0
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 4}
+    tileType: 7
+    linkId: "hearth"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 4}
+    tileType: 3
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "Seven required effects in a closed journey. The outbound rail and fuse feed the remote plate; a reverse launch is the way home."
+  verifiedSolution: "Right, Right, Right, Right, Right, Right, Down, Left, Down, Left, Left, Left, Left, Left, Up, Up, Left, Left, Down, Left, Up, Right, Right, Right, Up, Up, Right, Right"

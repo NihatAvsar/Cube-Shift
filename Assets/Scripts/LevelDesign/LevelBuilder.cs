@@ -31,32 +31,22 @@ namespace CubeShift.LevelDesign
         [SerializeField] private GameObject pressurePlatePrefab;
         [SerializeField] private GameObject toggleBridgePrefab;
         [SerializeField] private GameObject oneTimeTilePrefab;
+        [SerializeField] private GameObject turntablePrefab;
 
         private const string GeneratedRootName = "GeneratedTiles";
+        private BoardSymbols symbols;
+        private MaterialPropertyBlock faceTint;
 
         public LevelData LevelData => levelData;
+        // The scene entry calls this after instantiating its shared rig but before Start.
+        public void BindCampaignLevel(LevelData data) { levelData = data; }
 
         private void Start()
         {
-            if (levelData == null)
-            {
-                return;
-            }
-
-            if (levelManager == null)
-            {
-                levelManager = LevelManager.Instance != null
-                    ? LevelManager.Instance
-                    : FindAnyObjectByType<LevelManager>();
-            }
-
-            if (levelManager != null && levelManager.ActiveLevel != levelData)
-            {
-                levelManager.ConfigureLevel(levelData);
-            }
-
-            ConfigureGoalCompletionGuard();
+            if (levelData != null) BuildLevel();
         }
+
+        private void OnDestroy() { symbols?.Dispose(); }
 
         [ContextMenu("Build Level")]
         public void BuildLevel()
@@ -67,16 +57,17 @@ namespace CubeShift.LevelDesign
             }
 
             ClearLevel();
+            if (levelManager == null) levelManager = LevelManager.Instance != null ? LevelManager.Instance : FindAnyObjectByType<LevelManager>();
             Transform generatedRoot = new GameObject(GeneratedRootName).transform;
             generatedRoot.SetParent(transform, false);
+            var tileIndex = new List<TileBase>(levelData.Tiles.Count);
+            if (Application.isPlaying) symbols = new BoardSymbols();
 
-            Dictionary<string, List<ButtonTile>> buttons = new();
-            Dictionary<string, List<DoorTile>> doors = new();
-            Dictionary<string, List<PressurePlateTile>> plates = new();
-            Dictionary<string, List<ToggleBridgeTile>> bridges = new();
+            var circuits = new LevelCircuitBinder();
 
             foreach (LevelTileEntry entry in levelData.Tiles)
             {
+                if (entry.TileType == LevelTileType.Empty) continue;
                 GameObject prefab = GetPrefab(entry.TileType);
                 if (prefab == null)
                 {
@@ -84,85 +75,53 @@ namespace CubeShift.LevelDesign
                     continue;
                 }
 
-                Vector3 position = new Vector3(
+                Vector3 position = transform.position + new Vector3(
                     entry.Coordinate.x * levelData.TileSize,
                     entry.HeightLevel * levelData.TileSize - 0.1f,
                     entry.Coordinate.y * levelData.TileSize);
                 GameObject tile = Instantiate(prefab, position, Quaternion.identity, generatedRoot);
                 tile.name = BuildTileName(entry);
-                tile.GetComponent<TileBase>()?.ConfigureGrid(entry.Coordinate, entry.HeightLevel);
+                Vector3 size = tile.transform.localScale;
+                tile.transform.localScale = new Vector3(size.x * levelData.TileSize, size.y, size.z * levelData.TileSize);
+                TileBase component = tile.GetComponent<TileBase>();
+                component.ConfigureGrid(entry.Coordinate, entry.HeightLevel);
+                tileIndex.Add(component);
                 CreateHeightSupport(tile, entry);
 
-                ButtonTile button = tile.GetComponent<ButtonTile>();
-                if (button != null)
-                {
-                    button.ConfigureRequiredFace(entry.RequiredFace);
+                circuits.Register(component, entry);
+                if (component is ButtonTile || component is PressurePlateTile || component is DoorTile)
                     ApplyRequiredFaceTint(tile, entry.RequiredFace);
-                    AddLinkedComponent(button, entry.LinkId, buttons);
-                }
-
-                DoorTile door = tile.GetComponent<DoorTile>();
-                if (door != null)
-                {
-                    ApplyRequiredFaceTint(tile, entry.RequiredFace);
-                    AddLinkedComponent(door, entry.LinkId, doors);
-                }
-
-                PressurePlateTile plate = tile.GetComponent<PressurePlateTile>();
-                if (plate != null)
-                {
-                    plate.Configure(entry.LinkId, entry.RequiredFace, entry.PlateActivationMode, entry.SingleUse);
-                    AddLinkedComponent(plate, entry.LinkId, plates);
-                }
-
-                ToggleBridgeTile bridge = tile.GetComponent<ToggleBridgeTile>();
-                if (bridge != null)
-                {
-                    bridge.Configure(entry.LinkId, entry.StartsActive);
-                    AddLinkedComponent(bridge, entry.LinkId, bridges);
-                }
+                symbols?.MarkTile(tile, entry);
             }
 
-            foreach (KeyValuePair<string, List<ButtonTile>> pair in buttons)
+            PlayerCubeController controller = playerTransform.GetComponent<PlayerCubeController>();
+            CircuitFeedbackView feedback = null;
+            if (Application.isPlaying && controller != null && levelManager != null)
             {
-                if (!doors.TryGetValue(pair.Key, out List<DoorTile> linkedDoors))
-                {
-                    Debug.LogError($"YellowButton link '{pair.Key}' has no matching YellowDoor.", this);
-                    continue;
-                }
-
-                foreach (ButtonTile button in pair.Value)
-                {
-                    button.SetControlledDoors(linkedDoors.ToArray());
-                }
+                var signals = new GameObject("Circuit feedback");
+                signals.transform.SetParent(generatedRoot, false);
+                feedback = signals.AddComponent<CircuitFeedbackView>();
+                feedback.Initialize(controller, levelManager, levelData.TileSize);
             }
+            circuits.Connect(message => Debug.LogError(message, this), feedback);
 
-            foreach (KeyValuePair<string, List<PressurePlateTile>> pair in plates)
-            {
-                if (!bridges.TryGetValue(pair.Key, out List<ToggleBridgeTile> linkedBridges))
-                {
-                    Debug.LogError($"PressurePlate link '{pair.Key}' has no matching ToggleBridge.", this);
-                    continue;
-                }
-
-                foreach (PressurePlateTile plate in pair.Value)
-                {
-                    plate.SetControlledBridges(linkedBridges.ToArray());
-                }
-            }
-
-            ResetPlayer();
             if (levelManager != null)
             {
                 levelManager.ConfigureLevel(levelData);
             }
-
-            ConfigureGoalCompletionGuard();
+            if (controller != null) controller.BindBoard(tileIndex, levelData.TileSize, transform.position);
+            ResetPlayer();
+            if (controller != null)
+            {
+                symbols?.MarkCube(playerTransform, controller.FaceTracker, controller.CubeSize);
+                CampaignContactShade.Bind(generatedRoot,controller,tileIndex,levelData.TileSize,transform.position);
+            }
         }
 
         private void CreateHeightSupport(GameObject tile, LevelTileEntry entry)
         {
-            if (entry.HeightLevel <= 0 || tile == null)
+            if (entry.HeightLevel <= 0 || tile == null || entry.TileType == LevelTileType.RedBreakable ||
+                entry.TileType == LevelTileType.OneTime || entry.TileType == LevelTileType.ToggleBridge)
             {
                 return;
             }
@@ -171,7 +130,7 @@ namespace CubeShift.LevelDesign
             GameObject support = GameObject.CreatePrimitive(PrimitiveType.Cube);
             support.name = $"HeightSupport_h{entry.HeightLevel}";
             support.transform.SetParent(tile.transform.parent, false);
-            support.transform.position = new Vector3(
+            support.transform.position = transform.position + new Vector3(
                 entry.Coordinate.x * levelData.TileSize,
                 entry.HeightLevel * levelData.TileSize * 0.5f - 0.2f,
                 entry.Coordinate.y * levelData.TileSize);
@@ -183,6 +142,7 @@ namespace CubeShift.LevelDesign
             Collider supportCollider = support.GetComponent<Collider>();
             if (supportCollider != null)
             {
+                supportCollider.enabled = false;
                 DestroyImmediateSafe(supportCollider);
             }
 
@@ -213,6 +173,10 @@ namespace CubeShift.LevelDesign
         [ContextMenu("Clear Level")]
         public void ClearLevel()
         {
+            if (Application.isPlaying && playerTransform != null)
+                playerTransform.GetComponent<PlayerCubeController>()?.SuspendBoard();
+            symbols?.Dispose();
+            symbols = null;
             Transform existing = transform.Find(GeneratedRootName);
             if (existing == null)
             {
@@ -221,6 +185,9 @@ namespace CubeShift.LevelDesign
 
             if (Application.isPlaying)
             {
+                // Destroy is deferred. Never query or render stale colliders/meshes during a rebuild.
+                existing.name = "RetiringTiles";
+                existing.gameObject.SetActive(false);
                 Destroy(existing.gameObject);
             }
             else
@@ -232,7 +199,6 @@ namespace CubeShift.LevelDesign
         [ContextMenu("Rebuild Level")]
         public void RebuildLevel()
         {
-            ClearLevel();
             BuildLevel();
         }
 
@@ -243,11 +209,12 @@ namespace CubeShift.LevelDesign
                 return;
             }
 
-            Vector3 spawn = new Vector3(
-                levelData.StartPosition.x * levelData.TileSize,
-                GetStartHeight() * levelData.TileSize + 0.5f,
-                levelData.StartPosition.y * levelData.TileSize);
             PlayerCubeController controller = playerTransform.GetComponent<PlayerCubeController>();
+            float halfCube = controller != null ? controller.CubeSize * .5f : .5f;
+            Vector3 spawn = transform.position + new Vector3(
+                levelData.StartPosition.x * levelData.TileSize,
+                GetStartHeight() * levelData.TileSize + halfCube,
+                levelData.StartPosition.y * levelData.TileSize);
             if (controller != null)
             {
                 controller.ResetForLevel(spawn);
@@ -284,19 +251,40 @@ namespace CubeShift.LevelDesign
                 Debug.LogError("LevelBuilder requires a Player Transform.", this);
                 return false;
             }
-
-            return true;
-        }
-
-        private void ConfigureGoalCompletionGuard()
-        {
-            LevelGoalCompletionGuard guard = GetComponent<LevelGoalCompletionGuard>();
-            if (guard == null)
+            if (levelData.Tiles == null)
             {
-                guard = gameObject.AddComponent<LevelGoalCompletionGuard>();
+                Debug.LogError($"{levelData.name} has no tile list.", this);
+                return false;
             }
-
-            guard.Configure(levelData, playerTransform, levelManager);
+            var occupied = new HashSet<Vector2Int>();
+            var knownPrefabs = new HashSet<LevelTileType>();
+            bool anyGoal = false;
+            foreach (LevelTileEntry cell in levelData.Tiles)
+            {
+                if (cell == null) { Debug.LogError($"Null cell in {levelData.name}.", this); return false; }
+                if (cell.TileType == LevelTileType.Empty) continue;
+                if (!occupied.Add(cell.Coordinate))
+                {
+                    Debug.LogError($"Duplicate cell {cell.Coordinate} in {levelData.name}.", this);
+                    return false;
+                }
+                if (knownPrefabs.Add(cell.TileType))
+                {
+                    GameObject prefab = GetPrefab(cell.TileType);
+                    if (prefab == null || prefab.GetComponent<TileBase>() == null)
+                    {
+                        Debug.LogError($"Missing usable prefab for {cell.TileType} in {levelData.name}.", this);
+                        return false;
+                    }
+                }
+                anyGoal |= cell.TileType == LevelTileType.Goal;
+            }
+            if (!anyGoal || !occupied.Contains(levelData.StartPosition))
+            {
+                Debug.LogError($"{levelData.name} needs a floor under its start and at least one goal.", this);
+                return false;
+            }
+            return true;
         }
 
         private GameObject GetPrefab(LevelTileType type)
@@ -318,6 +306,7 @@ namespace CubeShift.LevelDesign
                 LevelTileType.PressurePlate => pressurePlatePrefab,
                 LevelTileType.ToggleBridge => toggleBridgePrefab,
                 LevelTileType.OneTime => oneTimeTilePrefab,
+                LevelTileType.Turntable => turntablePrefab,
                 _ => null
             };
 
@@ -339,19 +328,20 @@ namespace CubeShift.LevelDesign
                 LevelTileType.PressurePlate => "Assets/Prefabs/Tiles/PressurePlateTile.prefab",
                 LevelTileType.ToggleBridge => "Assets/Prefabs/Tiles/ToggleBridgeTile.prefab",
                 LevelTileType.OneTime => "Assets/Prefabs/Tiles/OneTimeTile.prefab",
+                LevelTileType.Turntable => "Assets/Prefabs/Tiles/TurntableTile.prefab",
                 _ => string.Empty
             };
         }
 #endif
 
-        private static void ApplyRequiredFaceTint(GameObject tile, RequiredCubeFace requiredFace)
+        private void ApplyRequiredFaceTint(GameObject tile, RequiredCubeFace requiredFace)
         {
             if (tile == null || requiredFace == RequiredCubeFace.Any)
             {
                 return;
             }
 
-            Color color = FaceColor(requiredFace);
+            Color color = BoardSymbols.FaceTint(requiredFace);
             Renderer[] renderers = tile.GetComponentsInChildren<Renderer>();
             foreach (Renderer tileRenderer in renderers)
             {
@@ -361,30 +351,19 @@ namespace CubeShift.LevelDesign
                 }
 
 #if UNITY_EDITOR
-                Material material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(FaceMaterialPath(requiredFace));
+                Material material = !Application.isPlaying ? UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(FaceMaterialPath(requiredFace)) : null;
                 if (material != null)
                 {
                     tileRenderer.sharedMaterial = material;
                     continue;
                 }
 #endif
-                Material instance = tileRenderer.material;
-                instance.color = color;
+                faceTint ??= new MaterialPropertyBlock();
+                tileRenderer.GetPropertyBlock(faceTint);
+                faceTint.SetColor("_BaseColor", color);
+                faceTint.SetColor("_Color", color);
+                tileRenderer.SetPropertyBlock(faceTint);
             }
-        }
-
-        private static Color FaceColor(RequiredCubeFace face)
-        {
-            return face switch
-            {
-                RequiredCubeFace.White => Color.white,
-                RequiredCubeFace.Blue => new Color(0.1f, 0.35f, 1f),
-                RequiredCubeFace.Red => new Color(1f, 0.12f, 0.1f),
-                RequiredCubeFace.Yellow => new Color(1f, 0.82f, 0.08f),
-                RequiredCubeFace.Green => new Color(0.16f, 0.82f, 0.28f),
-                RequiredCubeFace.Purple => new Color(0.55f, 0.2f, 0.95f),
-                _ => Color.white
-            };
         }
 
         private static string FaceMaterialPath(RequiredCubeFace face)
@@ -407,23 +386,5 @@ namespace CubeShift.LevelDesign
             return $"Tile_{entry.TileType}{link}_{entry.Coordinate.x}_{entry.Coordinate.y}_h{entry.HeightLevel}";
         }
 
-        private static void AddLinkedComponent<T>(
-            T component,
-            string linkId,
-            Dictionary<string, List<T>> groups) where T : Component
-        {
-            if (component == null || string.IsNullOrWhiteSpace(linkId))
-            {
-                return;
-            }
-
-            if (!groups.TryGetValue(linkId, out List<T> list))
-            {
-                list = new List<T>();
-                groups.Add(linkId, list);
-            }
-
-            list.Add(component);
-        }
     }
 }

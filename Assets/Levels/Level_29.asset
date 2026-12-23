@@ -1,0 +1,226 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63730f2875763d64291bf177d46883cb, type: 3}
+  m_Name: Level_29
+  m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
+  levelName: Level_29
+  displayName: "Coil Winder"
+  displayNameTr: "Bobin Sarımı"
+  playerHint: "You cannot turn in the middle of the ice crossing. Find the two dry approaches that lead to the two switches."
+  playerHintTr: "Kesişen buz hatlarının ortasında dönemezsin. Düğmeye ve basınç plakasına ulaşmak için kaymayan iki girişi bul."
+  parMoves: 15
+  width: 7
+  height: 6
+  tileSize: 1
+  startPosition: {x: 1, y: 3}
+  requiredObjectives: 58
+  tiles:
+  - coordinate: {x: 2, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 0}
+    tileType: 14
+    linkId: "warp"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 0
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 0}
+    tileType: 7
+    linkId: "spindle"
+    heightLevel: 0
+    requiredFace: 4
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 0}
+    tileType: 3
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 1}
+    tileType: 12
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 2}
+    tileType: 10
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 3}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 3}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 3}
+    tileType: 10
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 3}
+    tileType: 11
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 3}
+    tileType: 11
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 3}
+    tileType: 12
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 6, y: 3}
+    tileType: 6
+    linkId: "spindle"
+    heightLevel: 0
+    requiredFace: 4
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 4}
+    tileType: 10
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 5}
+    tileType: 13
+    linkId: "warp"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "Horizontal and vertical rails occupy the same ice tile. Independent keys at different track ends open a bridge and a gate in series."
+  verifiedSolution: "Right, Right, Down, Left, Up, Left, Down, Down, Right, Up, Down, Right, Down, Right, Right"

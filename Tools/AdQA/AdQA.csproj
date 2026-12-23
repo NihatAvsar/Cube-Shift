@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);UNITY_ANDROID</DefineConstants>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/Core/CampaignRules.cs" Link="Game/CampaignRules.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/ChapterBreakAdPolicy.cs" Link="Game/ChapterBreakAdPolicy.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/AdManager.cs" Link="Game/AdManager.cs"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,136 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63730f2875763d64291bf177d46883cb, type: 3}
+  m_Name: Level_36
+  m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
+  levelName: Level_36
+  displayName: "Needle Thread"
+  displayNameTr: "İğne Deliği"
+  playerHint: "A spring skips the tile in the middle. Jump over the fuse now so it can carry you toward the gate on your return."
+  playerHintTr: "Yay, ortadaki karoya basmadan geçmeni sağlar. Tek kullanımlık karonun üzerinden sıçra ki dönüşte seni kapıya doğru taşısın."
+  parMoves: 11
+  width: 6
+  height: 4
+  tileSize: 1
+  startPosition: {x: 0, y: 1}
+  requiredObjectives: 70
+  tiles:
+  - coordinate: {x: 0, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 1}
+    tileType: 8
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 1}
+    tileType: 15
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 1}
+    tileType: 9
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 1}
+    tileType: 6
+    linkId: "stitch"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 2}
+    tileType: 7
+    linkId: "stitch"
+    heightLevel: 0
+    requiredFace: 6
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 3}
+    tileType: 3
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "An actual fuse sits under the trajectory instead of a void. A skipped middle tile must remain intact for the perpendicular exit."
+  verifiedSolution: "Right, Right, Right, Down, Left, Up, Right, Left, Left, Up, Up"

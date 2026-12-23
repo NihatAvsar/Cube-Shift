@@ -26,7 +26,10 @@ namespace CubeShift.EditorTools
             Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down
         };
 
-        [MenuItem("Tools/Cube Shift/Generate Large Levels")]
+        // Historical prototype exporter. Opt in only from a throwaway copy; this overwrites campaign data.
+#if CUBESHIFT_LEGACY_AUTHORING
+        [MenuItem("Tools/Cube Shift/Legacy prototypes/Generate Large Levels")]
+#endif
         public static void GenerateLargeLevels()
         {
             EnsureFolder(LevelFolder);

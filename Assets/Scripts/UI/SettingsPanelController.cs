@@ -1,4 +1,5 @@
 using CubeShift.Audio;
+using CubeShift.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -38,6 +39,7 @@ namespace CubeShift.UI
                 return;
             }
 
+            if (PresentationSettings.ReducedEffects) { canvasGroup.alpha = targetAlpha; if(rectTransform!=null)rectTransform.localScale=Vector3.one; return; }
             canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, targetAlpha, Time.unscaledDeltaTime * animationSpeed);
             float scale = Mathf.Lerp(0.94f, 1f, canvasGroup.alpha);
             if (rectTransform != null)
@@ -138,12 +140,12 @@ namespace CubeShift.UI
         {
             if (musicValueText != null && musicSlider != null)
             {
-                musicValueText.text = $"{Mathf.RoundToInt(musicSlider.value * 100f)}%";
+                musicValueText.text = AtlasText.Percent(musicSlider.value);
             }
 
             if (sfxValueText != null && sfxSlider != null)
             {
-                sfxValueText.text = $"{Mathf.RoundToInt(sfxSlider.value * 100f)}%";
+                sfxValueText.text = AtlasText.Percent(sfxSlider.value);
             }
         }
 

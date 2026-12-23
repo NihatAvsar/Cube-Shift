@@ -1,718 +1,370 @@
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using CubeShift.Audio;
 using CubeShift.Core;
+using CubeShift.LevelDesign;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem.UI;
-#endif
-
 namespace CubeShift.UI
 {
-    /// <summary>Runtime-built modern main menu and level select. Keeps the scene lightweight and easy to regenerate.</summary>
+    /// <summary>Campaign front door. MainMenu.unity binds this component directly, not an editor-generated canvas.</summary>
     public sealed class MainMenuController : MonoBehaviour
     {
-        private static MainMenuController activeInstance;
+        private enum Page { Home, Atlas, Settings, Reset }
+        private static MainMenuController instance;
+        private static bool openAtlasOnce;
+        private readonly Dictionary<int,string> routes = new();
+        private InterfaceViewport viewport;
+        private Canvas canvas;
+        private RectTransform sheet, frame;
+        private AtlasDiagram backdrop, map;
+        private SceneTransitionController transition;
+        private readonly List<LevelButtonUI> cards = new();
+        private Button primary;
+        private Selectable first;
+        private TMP_Text detailTitle, detailCopy;
+        private int chapter, selected;
+        private Page page, settingsReturn;
+        private bool storageWarning, protectedStorage;
+        private static readonly Color StorageAmber=new Color32(255,204,148,255);
 
-        private readonly List<string> levelScenes = new();
-        private readonly List<LevelButtonUI> levelButtons = new();
-        private GameObject homePanel;
-        private GameObject levelPanel;
-        private SettingsPanelController settingsPanel;
-        private SceneTransitionController transitionController;
-        private TMP_Text previewTitleText;
-        private TMP_Text previewDetailText;
-        private TMP_Text progressText;
-        private Button startSelectedButton;
-        private int selectedLevel;
-
-        private static readonly Color BackgroundColor = new(0.012f, 0.017f, 0.028f, 1f);
-        private static readonly Color PanelColor = new(0.035f, 0.055f, 0.078f, 0.88f);
-        private static readonly Color AccentColor = new(0.05f, 0.78f, 0.9f, 1f);
-        private static readonly Color AccentSoftColor = new(0.18f, 0.44f, 0.58f, 0.92f);
-        private static readonly Color TextMutedColor = new(0.66f, 0.75f, 0.82f, 1f);
+        /// <summary>For the result screen's Level Select action. Ordinary menu visits still open the cover.</summary>
+        public static void RequestAtlasOnArrival() => openAtlasOnce = true;
 
         private void Awake()
         {
-            if (activeInstance != null && activeInstance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
-            activeInstance = this;
+            if (instance != null && instance != this) { Destroy(gameObject); return; }
+            instance = this;
             DiscoverLevels();
-            EnsureEventSystem();
-            BuildMenu();
-        }
-
-        private void OnDestroy()
-        {
-            if (activeInstance == this)
+            InterfaceKit.EnsureEventSystem(gameObject.scene,transform);
+            if (Camera.main == null)
             {
-                activeInstance = null;
+                var cameraObject = new GameObject("Atlas camera",typeof(Camera),typeof(AudioListener));
+                cameraObject.tag="MainCamera";
+                var camera=cameraObject.GetComponent<Camera>(); camera.clearFlags=CameraClearFlags.SolidColor;
+                camera.backgroundColor=CampaignTheme.Night; camera.orthographic=true;
+                camera.cullingMask=0; cameraObject.transform.SetParent(transform,false);
             }
-        }
 
+            viewport=InterfaceViewport.Create(transform,"MainMenuCanvas",0,out canvas);
+            var back=InterfaceKit.Box(canvas.transform,"Night paper",0,0,0,0,CampaignTheme.Night);
+            InterfaceKit.Stretch(back.rectTransform); back.transform.SetAsFirstSibling();
+            backdrop=AtlasDiagram.Create(canvas.transform,AtlasDiagram.View.PaperGrid,0,0,1,1,0);
+            InterfaceKit.Stretch(backdrop.rectTransform); backdrop.transform.SetSiblingIndex(1);
+
+            var fade=InterfaceKit.Box(canvas.transform,"Scene fade",0,0,1,1,Color.clear);
+            InterfaceKit.Stretch(fade.rectTransform); transition=fade.gameObject.AddComponent<SceneTransitionController>();
+            selected=ResumeLevel(); chapter=CampaignTheme.ChapterOf(selected);
+            page=openAtlasOnce?Page.Atlas:Page.Home; openAtlasOnce=false;
+            viewport.LayoutChanged+=Relocalize;
+            CampaignLocale.Changed+=Relocalize;
+            Draw();
+        }
         private void Start()
         {
-            CubeShiftAudio.Instance.PlayMusicState(MusicState.MainMenu, true);
+            CubeShiftAudio.Instance.PlayMusicState(page==Page.Atlas?MusicState.LevelSelect:MusicState.MainMenu);
+            InterfaceKit.Focus(first);
         }
-
+        private void OnDestroy()
+        {
+            if (viewport!=null) viewport.LayoutChanged-=Relocalize;
+            CampaignLocale.Changed-=Relocalize;
+            if (instance==this) instance=null;
+        }
+        private void Relocalize()
+        {
+            string focus=InterfaceKit.FocusKey(sheet);Draw();InterfaceKit.RestoreFocusKey(sheet,focus);
+        }
+        private void Update()
+        {
+            if((transition!=null && transition.IsLoading) || !InterfaceInputGuard.Ready) return;
+            if(storageWarning!=ProgressManager.IsSessionOnly || protectedStorage!=ProgressManager.PreservedOlderSave)Relocalize();
+            InterfaceKit.Navigate(sheet,first);
+            if (!InterfaceKit.BackPressed()) return;
+            switch (page)
+            {
+                case Page.Atlas: Go(Page.Home); break;
+                case Page.Settings: Go(settingsReturn); break;
+                case Page.Reset: Go(Page.Settings); break;
+            }
+        }
         private void DiscoverLevels()
         {
-            levelScenes.Clear();
-            for (int index = 0; index < SceneManager.sceneCountInBuildSettings; index++)
+            for (int i=0;i<SceneManager.sceneCountInBuildSettings;i++)
             {
-                string path = SceneUtility.GetScenePathByBuildIndex(index);
-                string sceneName = Path.GetFileNameWithoutExtension(path);
-                if (sceneName.StartsWith("Level_"))
+                string key=Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i));
+                int n=CampaignTheme.SceneLevel(key);
+                // Diagnostic scenes (or test scenes that contain digits) are never selectable.
+                if (n>=1 && n<=ProgressManager.CampaignLevelCount && key=="Level_"+n.ToString("00")) routes[n]=key;
+            }
+        }
+        private int ResumeLevel()
+        {
+            int n=Mathf.Clamp(ProgressManager.LastPlayedLevel,1,Mathf.Min(ProgressManager.UnlockedLevel,ProgressManager.CampaignLevelCount));
+            if (routes.ContainsKey(n)) return n;
+            while(n>1 && !routes.ContainsKey(n)) n--;
+            return n;
+        }
+        private int CompletedCount(int c)
+        {
+            int count=0;
+            for (int n=c*10+1;n<=c*10+10;n++) if(routes.ContainsKey(n) && ProgressManager.IsCompleted(n)) count++;
+            return count;
+        }
+        private void Go(Page next)
+        {
+            if(transition!=null && transition.IsLoading) return;
+            if (next==Page.Settings && page!=Page.Reset) settingsReturn=page;
+            page=next;
+            if (next==Page.Atlas) CubeShiftAudio.Instance.PlayMusicState(MusicState.LevelSelect);
+            if (next==Page.Home) CubeShiftAudio.Instance.PlayMusicState(MusicState.MainMenu);
+            Draw();
+        }
+        private void Draw()
+        {
+            storageWarning=ProgressManager.IsSessionOnly;protectedStorage=ProgressManager.PreservedOlderSave;
+            InterfaceKit.Remove(sheet);
+            cards.Clear(); primary=null; detailTitle=detailCopy=null; map=null; first=null;
+            sheet=InterfaceKit.Node(viewport.transform,page.ToString()); InterfaceKit.Stretch(sheet);
+            bool compact=viewport.Compact;
+            frame=InterfaceKit.Place(InterfaceKit.Node(sheet,"Drawing frame"),0,0,compact?344:830,compact?554:468);
+            backdrop.Set(AtlasDiagram.View.PaperGrid,chapter,null);
+            switch(page)
+            {
+                case Page.Home: Cover(compact);break;
+                case Page.Atlas: StageAtlas(compact);break;
+                case Page.Settings: Settings(compact);break;
+                case Page.Reset: ConfirmReset(compact);break;
+            }
+            InterfaceKit.Focus(first);
+        }
+        private static string ChLabel(int c) => AtlasText.T("CIRCUIT  ","DEVRE  ")+CampaignTheme.Roman(c);
+        private Color Accent => CampaignTheme.AccentForChapter(chapter);
+        private TextMeshProUGUI Text(string id,string value,float x,float y,float w,float h,float size,Color ink,
+            bool bold=false,TextAlignmentOptions align=TextAlignmentOptions.Left,float min=0)
+            => InterfaceKit.Label(frame,id,value,x,y,w,h,size,ink,bold,align,min);
+        private void Line(float x,float y,float w,Color c) => InterfaceKit.Box(frame,"Rule",x,y,w,1,c);
+        private void Backplate(float x,float y,float w,float h) => InterfaceKit.Box(frame,"Plate",x,y,w,h,CampaignTheme.Inset);
+        private void Cover(bool compact)
+        {
+            int resume=ResumeLevel(), c=CampaignTheme.ChapterOf(resume);
+            var ink=CampaignTheme.AccentForChapter(c);
+            int complete=ProgressManager.CountCompleted(ProgressManager.CampaignLevelCount);
+            bool mastered=complete>=ProgressManager.CampaignLevelCount;
+            string action=mastered?"Revisit atlas":complete==0 && resume==1?"Begin route":AtlasText.T("Continue  /  ","Devam et  /  ")+resume.ToString("00");
+            void OpenPrimary() { if(mastered) Go(Page.Atlas); else Load(resume); }
+            string title="Cube Shift";
+            string total=AtlasText.T(routes.Count==1?"1 playable stage":routes.Count+" playable stages",routes.Count+" oynanabilir bölüm");
+            if(compact)
+            {
+                Backplate(0,0,334,548); Line(0,245,294,ink);
+                Text("Imprint",storageWarning?AtlasText.SessionStorageStamp:"FIELD ATLAS    /    PUZZLE SERIES",0,224,290,20,12,storageWarning?StorageAmber:ink,true,TextAlignmentOptions.Left,11);
+                AtlasDiagram.Create(frame,AtlasDiagram.View.Seal,0,137,135,135,c);
+                Text("Title",title,0,40,292,58,53,CampaignTheme.Paper,true,TextAlignmentOptions.Center);
+                Text("Subtitle","Turn the cube. Change the face.\nFind the way home.",0,-11,286,45,16,CampaignTheme.Secondary,false,TextAlignmentOptions.Center);
+                first=primary=InterfaceKit.Button(frame,"Continue",action,0,-75,280,50,OpenPrimary,ink,true);
+                InterfaceKit.Button(frame,"Atlas","Stage atlas",0,-133,280,46,()=>Go(Page.Atlas),ink);
+                InterfaceKit.Button(frame,"Settings","Settings",0,-185,280,44,()=>Go(Page.Settings),ink);
+                Text("Progress stamp",complete+" / "+routes.Count+AtlasText.T(" cleared    |    "," tamamlandı    |    ")+CampaignTheme.ChapterCount+AtlasText.T(" circuits"," devre"),0,-238,293,30,13,CampaignTheme.Secondary,true,TextAlignmentOptions.Center);
+            }
+            else
+            {
+                Backplate(0,0,802,438); Line(0,188,746,ink);
+                Text("Imprint","CUBE SHIFT  /  FIELD ATLAS",0,163,736,22,13,ink,true);
+                Text("Edition",storageWarning?AtlasText.SessionStorageStamp:"ORIENTATION STUDIES    /    01",0,163,736,22,12,storageWarning?StorageAmber:CampaignTheme.Secondary,true,TextAlignmentOptions.Right,11);
+                AtlasDiagram.Create(frame,AtlasDiagram.View.Seal,211,0,250,250,c);
+                InterfaceKit.Box(frame,"Spine",61,-5,1,276,CampaignTheme.Stroke);
+                Text("Title",title,-164,70,410,90,72,CampaignTheme.Paper,true,TextAlignmentOptions.Left,58);
+                Text("Subtitle","Turn the cube. Change the face.\nFind the way home.",-164,-1,408,67,22,CampaignTheme.Secondary);
+                first=primary=InterfaceKit.Button(frame,"Continue",action,-221,-87,290,51,OpenPrimary,ink,true);
+                InterfaceKit.Button(frame,"Atlas","Stage atlas",-288,-149,156,45,()=>Go(Page.Atlas),ink);
+                InterfaceKit.Button(frame,"Settings","Settings",-130,-149,143,45,()=>Go(Page.Settings),ink);
+                Text("Progress stamp",complete+" / "+routes.Count+AtlasText.T(" CLEARED"," TAMAMLANDI"),213,-157,252,24,13,ink,true,TextAlignmentOptions.Center);
+                Text("Stage count",total+"    /    "+CampaignTheme.ChapterCount+AtlasText.T(" circuits"," devre"),213,-181,260,22,13,CampaignTheme.Secondary,false,TextAlignmentOptions.Center);
+#if !UNITY_WEBGL && !UNITY_ANDROID && !UNITY_IOS
+                InterfaceKit.Button(frame,"Quit","Quit",25,-149,72,45,ExitGame,ink,false,true);
+#endif
+            }
+            if (primary!=null) primary.interactable=routes.ContainsKey(resume);
+        }
+        private void StageAtlas(bool compact)
+        {
+            CubeShiftAudio.Instance.PreviewChapter(chapter);
+            Backplate(0,0,compact?340:812,compact?554:458);
+            var ink=Accent;
+            int start=chapter*10+1, end=start+9;
+            int firstOpen=0;
+            if(selected<start || selected>end || !routes.ContainsKey(selected) || !ProgressManager.IsUnlocked(selected)) selected=0;
+            for(int n=start;n<=end;n++)
+                if(routes.ContainsKey(n) && ProgressManager.IsUnlocked(n)) { firstOpen=n;break; }
+            if(selected==0) selected=firstOpen;
+            Text("Page title",storageWarning?AtlasText.SessionStorageStamp:AtlasText.T("STAGE ATLAS   /   ","BÖLÜM ATLASI   /   ")+ChLabel(chapter),compact?0:-211,compact?255:198,compact?302:322,22,13,storageWarning?StorageAmber:ink,true,TextAlignmentOptions.Left,11);
+            if (!compact) Text("Total cleared",ProgressManager.CountCompleted(ProgressManager.CampaignLevelCount)+" / "+routes.Count+AtlasText.T(" CLEARED"," TAMAMLANDI"),215,198,310,22,13,CampaignTheme.Secondary,true,TextAlignmentOptions.Right);
+            float navY=compact?207:148;
+            Button prev=InterfaceKit.Button(frame,"Previous chapter","<",compact?-135:-350,navY,43,43,()=>Turn(-1),ink);
+            Button next=InterfaceKit.Button(frame,"Next chapter",">",compact?135:-20,navY,43,43,()=>Turn(1),ink);
+            prev.interactable=chapter>0; next.interactable=chapter<CampaignTheme.ChapterCount-1;
+            Text("Chapter name",CampaignTheme.ChapterName(chapter),compact?0:-185,navY,compact?218:258,45,compact?26:32,CampaignTheme.Paper,true,TextAlignmentOptions.Center,18);
+            Text("Chapter progress",start.ToString("00")+" - "+end.ToString("00")+"    /    "+CompletedCount(chapter)+AtlasText.T(" of 10 cleared"," / 10 tamamlandı"),compact?0:-184,compact?172:104,compact?285:360,24,15,CampaignTheme.Secondary,false,TextAlignmentOptions.Center);
+
+            for(int index=0;index<10;index++)
+            {
+                int number=start+index;
+                int cols=compact?2:5;
+                int row=index/cols,col=index%cols;
+                float x=compact?-79+col*158:-336+col*75, y=compact?136-row*48:36-row*81;
+                float w=compact?150:69,h=compact?44:72;
+                BuildCard(number,x,y,w,h,compact);
+            }
+            if(compact)
+            {
+                Line(0,-85,308,CampaignTheme.Stroke);
+                map=AtlasDiagram.Create(frame,AtlasDiagram.View.Route,-97,-140,99,86,chapter);
+                detailTitle=Text("Selected route","",56,-117,183,36,19,CampaignTheme.Paper,true,TextAlignmentOptions.Left,14);
+                detailCopy=Text("Route record","",56,-159,183,61,14,CampaignTheme.Secondary,false,TextAlignmentOptions.Left,12);
+                primary=InterfaceKit.Button(frame,"Start selected","Start stage",0,-206,299,45,StartSelected,ink,true);
+                first=InterfaceKit.Button(frame,"Back","Back to cover",-77,-253,145,40,()=>Go(Page.Home),ink,false,true);
+                InterfaceKit.Button(frame,"Settings","Settings",77,-253,145,40,()=>Go(Page.Settings),ink);
+            }
+            else
+            {
+                Text("Layout key","Select a stage to inspect its route.",-184,-115,354,34,15,CampaignTheme.Secondary);
+                first=InterfaceKit.Button(frame,"Back","Back to cover",-279,-174,176,45,()=>Go(Page.Home),ink,false,true);
+                InterfaceKit.Button(frame,"Settings","Settings",-103,-174,158,45,()=>Go(Page.Settings),ink);
+                InterfaceKit.Box(frame,"Atlas spine",33,-18,1,365,CampaignTheme.Stroke);
+                Text("Route label","ROUTE PLATE   /   TOP VIEW",211,144,298,23,12,ink,true);
+                map=AtlasDiagram.Create(frame,AtlasDiagram.View.Route,217,55,282,133,chapter);
+                detailTitle=Text("Selected route","",217,-42,298,43,25,CampaignTheme.Paper,true,TextAlignmentOptions.Left,18);
+                detailCopy=Text("Route record","",217,-94,298,67,16,CampaignTheme.Secondary,false,TextAlignmentOptions.Left,13);
+                primary=InterfaceKit.Button(frame,"Start selected","Start stage",217,-174,298,48,StartSelected,ink,true);
+            }
+            Preview(false);
+            if(selected>0)
+            {
+                foreach(var card in cards) if(card.LevelNumber==selected) { first=card.GetComponent<Button>();break; }
+            }
+            else if(next.interactable) first=next;
+            else if(prev.interactable) first=prev;
+        }
+        private void BuildCard(int n,float x,float y,float w,float h,bool slim)
+        {
+            bool available=routes.ContainsKey(n), locked=!available || !ProgressManager.IsUnlocked(n);
+            Image bg=InterfaceKit.Box(frame,"Stage "+n.ToString("00"),x,y,w,h,CampaignTheme.Panel,true);
+            Button b=bg.gameObject.AddComponent<GuardedButton>(); b.targetGraphic=bg; b.transition=Selectable.Transition.None;
+            var fx=bg.gameObject.AddComponent<UIButtonAnimator>();
+            var number=InterfaceKit.Label(bg.transform,"Number","",slim?-44:0,slim?0:9,slim?48:w-4,slim?h:35,slim?21:24,CampaignTheme.Paper,true,TextAlignmentOptions.Center);
+            var status=InterfaceKit.Label(bg.transform,"State","",slim?24:0,slim?0:-17,slim?83:w-3,slim?h:22,12f,CampaignTheme.Secondary,true,TextAlignmentOptions.Center,10.5f);
+            var card=bg.gameObject.AddComponent<LevelButtonUI>();
+            card.Bind(b,bg,number,status,null,fx);
+            card.Configure(n,locked,ProgressManager.IsCompleted(n),ProgressManager.GetStars(n),n==ResumeLevel());
+            if(!available) status.text=AtlasText.T("NOT IN BUILD","YÜKLÜ DEĞİL");
+            int captured=n;
+            b.onClick.AddListener(()=>{ selected=captured; Preview(true); });
+            cards.Add(card);
+        }
+        private void Preview(bool sound)
+        {
+            foreach(var card in cards) card.SetSelected(card.LevelNumber==selected);
+            bool ready=selected>0 && routes.ContainsKey(selected) && ProgressManager.IsUnlocked(selected);
+            LevelData data=ready?CampaignAtlas.Level(selected):null;
+            if(map!=null) map.Set(ready?AtlasDiagram.View.Route:AtlasDiagram.View.Seal,chapter,data);
+            if(detailTitle!=null) detailTitle.text=ready?StageTitle(selected,data):AtlasText.T("Circuit locked","Devre kilitli");
+            if(detailCopy!=null)
+            {
+                if(!ready) detailCopy.text=chapter==0?AtlasText.T("No playable stage in this build.","Bu sürümde oynanabilir bölüm yok."):AtlasText.T("Clear stage "+(chapter*10).ToString("00")+" to enter this circuit.","Bu devreyi açmak için "+(chapter*10)+". bölümü tamamla.");
+                else if(ProgressManager.IsCompleted(selected))
                 {
-                    levelScenes.Add(sceneName);
+                    int stars=ProgressManager.GetStars(selected);
+                    if(stars<=0)
+                    {
+                        string text=AtlasText.T("Original route cleared. Replay to set an Atlas rank.","Eski rota tamamlandı. Atlas derecesi için yeniden oyna.");
+                        if(!viewport.Compact && ProgressManager.HasLegacyRecord(selected))
+                        {
+                            int oldGrade=ProgressManager.GetLegacyStars(selected),oldMoves=ProgressManager.GetLegacyBestMoves(selected);
+                            float oldTime=ProgressManager.GetLegacyBestTime(selected);
+                            var pieces=new List<string>(3);
+                            if(oldGrade>0) pieces.Add(AtlasText.T("rank ","derece ")+CampaignTheme.Rank(oldGrade));
+                            if(oldMoves>0) pieces.Add(oldMoves+AtlasText.T(" moves"," hamle"));
+                            if(oldTime>0) pieces.Add(AtlasText.Seconds(oldTime));
+                            if(pieces.Count>0) text+=AtlasText.T("\nOriginal best: ","\nEski rekor: ")+string.Join(" / ",pieces);
+                        }
+                        detailCopy.text=text;
+                    }
+                    else
+                    {
+                        int best=ProgressManager.GetBestMoves(selected);
+                        float time=ProgressManager.GetBestTime(selected);
+                        detailCopy.text=AtlasText.T("Atlas rank ","Atlas derecesi: ")+CampaignTheme.Rank(stars)+(best>0?AtlasText.T("   /   "+best+" best moves","   /   En iyi: "+best+" hamle"):"")
+                            +(time>0?AtlasText.T("\nBest time: ","\nEn iyi süre: ")+AtlasText.Seconds(time):"");
+                    }
                 }
+                else detailCopy.text=(data!=null && data.ParMoves>0?AtlasText.T("S target: "+data.ParMoves+" moves\n","S hedefi: "+data.ParMoves+" hamle\n"):"")+AtlasText.T("Time does not affect rank.","Süre dereceyi etkilemez.");
             }
-
-            levelScenes.Sort((left, right) => ExtractNumber(left).CompareTo(ExtractNumber(right)));
-        }
-
-        private void BuildMenu()
-        {
-            CleanupGeneratedMenuCanvases();
-            EnsureMenuCamera();
-            Canvas canvas = CreateCanvas();
-            BuildBackground(canvas.transform);
-
-            homePanel = CreatePanel(canvas.transform, "HomePanel");
-            BuildHomePanel(homePanel.transform);
-
-            levelPanel = CreatePanel(canvas.transform, "LevelSelectPanel");
-            levelPanel.SetActive(false);
-            BuildLevelPanel(levelPanel.transform);
-
-            settingsPanel = BuildSettingsPanel(canvas.transform);
-            transitionController = BuildTransition(canvas.transform);
-            ApplyMenuMode(false);
-        }
-
-        private void BuildBackground(Transform parent)
-        {
-            Image background = CreateImage(parent, "Background", BackgroundColor);
-            Stretch(background.rectTransform);
-
-            Image glowA = CreateImage(parent, "CyanGlow", new Color(0f, 0.78f, 0.92f, 0.18f));
-            SetRect(glowA.rectTransform, new Vector2(-540f, 260f), new Vector2(620f, 620f));
-            glowA.sprite = CreateSoftCircleSprite();
-
-            Image glowB = CreateImage(parent, "VioletGlow", new Color(0.48f, 0.28f, 0.95f, 0.14f));
-            SetRect(glowB.rectTransform, new Vector2(580f, -210f), new Vector2(720f, 720f));
-            glowB.sprite = glowA.sprite;
-
-            RectTransform[] shapes = new RectTransform[9];
-            Image[] pulses = new Image[2] { glowA, glowB };
-            for (int i = 0; i < shapes.Length; i++)
+            if(primary!=null)
             {
-                Image shape = CreateImage(parent, $"IsoTile_{i:00}", i % 3 == 0
-                    ? new Color(0.08f, 0.36f, 0.46f, 0.24f)
-                    : new Color(0.1f, 0.13f, 0.19f, 0.36f));
-                Vector2 position = new(-720f + (i % 5) * 360f, -330f + (i / 5) * 520f);
-                SetRect(shape.rectTransform, position, new Vector2(150f, 150f));
-                shape.rectTransform.rotation = Quaternion.Euler(0f, 0f, 45f);
-                shapes[i] = shape.rectTransform;
+                primary.interactable=ready;
+                InterfaceKit.SetLabel(primary,ready?AtlasText.T("Enter stage  "+selected.ToString("00"),selected+". bölüme gir"):"Locked");
             }
-
-            MenuBackgroundAnimator animator = parent.gameObject.AddComponent<MenuBackgroundAnimator>();
-            animator.Configure(shapes, pulses);
+            if(sound && ready) CubeShiftAudio.Instance.PlayUISelect();
         }
-
-        private void BuildHomePanel(Transform parent)
+        internal static string StageTitle(int n,LevelData data)
         {
-            GameObject card = new GameObject("HomeCard", typeof(RectTransform), typeof(Image));
-            card.transform.SetParent(parent, false);
-            RectTransform cardRect = card.GetComponent<RectTransform>();
-            cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRect.anchoredPosition = new Vector2(0f, -8f);
-            cardRect.sizeDelta = new Vector2(560f, 760f);
-            card.GetComponent<Image>().color = new Color(0.018f, 0.028f, 0.045f, 0.78f);
-
-            Image topLine = CreateImage(card.transform, "TopAccent", AccentColor);
-            SetRect(topLine.rectTransform, new Vector2(0f, 358f), new Vector2(390f, 4f));
-
-            Image cubeMark = CreateImage(card.transform, "CubeMark", new Color(0.07f, 0.55f, 0.75f, 0.55f));
-            SetRect(cubeMark.rectTransform, new Vector2(0f, 245f), new Vector2(96f, 96f));
-            cubeMark.rectTransform.rotation = Quaternion.Euler(0f, 0f, 45f);
-
-            TMP_Text title = CreateText(card.transform, "Cube Shift", new Vector2(0f, 145f), new Vector2(520f, 104f), 68f, FontStyles.Bold);
-            title.color = Color.white;
-            title.enableAutoSizing = true;
-            title.fontSizeMin = 44f;
-            title.fontSizeMax = 68f;
-
-            TMP_Text subtitle = CreateText(card.transform, "Roll the cube. Read the grid. Solve clean.", new Vector2(0f, 78f), new Vector2(460f, 40f), 21f, FontStyles.Normal);
-            subtitle.color = TextMutedColor;
-
-            GameObject buttonStack = CreatePanel(card.transform, "ButtonStack");
-            RectTransform stackRect = buttonStack.GetComponent<RectTransform>();
-            stackRect.anchorMin = stackRect.anchorMax = new Vector2(0.5f, 0.5f);
-            stackRect.anchoredPosition = new Vector2(0f, -145f);
-            stackRect.sizeDelta = new Vector2(420f, 390f);
-            VerticalLayoutGroup layout = buttonStack.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 14f;
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-
-            Button continueButton = CreateButton(buttonStack.transform, "Continue", new Color(0.05f, 0.62f, 0.78f, 0.96f), () => LoadLevel(ProgressManager.LastPlayedLevel), false);
-            continueButton.interactable = levelScenes.Count > 0;
-            CreateButton(buttonStack.transform, "Play", new Color(0.1f, 0.66f, 0.38f, 0.98f), () => LoadLevel(1), false);
-            CreateButton(buttonStack.transform, "Level Select", new Color(0.09f, 0.24f, 0.34f, 0.96f), ShowLevels, false);
-            CreateButton(buttonStack.transform, "Settings", new Color(0.075f, 0.105f, 0.15f, 0.96f), () => settingsPanel.Show(), false);
-            CreateButton(buttonStack.transform, "Quit", new Color(0.46f, 0.08f, 0.14f, 0.96f), ExitGame, true);
-
-            TMP_Text footer = CreateText(card.transform, $"Progress {ProgressManager.CountCompleted(levelScenes.Count)} / {levelScenes.Count}", new Vector2(0f, -332f), new Vector2(420f, 34f), 18f, FontStyles.Bold);
-            footer.color = new Color(0.5f, 0.8f, 0.88f, 0.95f);
+            if(data==null || string.IsNullOrWhiteSpace(data.DisplayName) || data.DisplayName==data.LevelName) return AtlasText.T("Stage ","Bölüm ")+n.ToString("00");
+            return data.DisplayName;
         }
-
-        private void BuildLevelPanel(Transform parent)
+        private void Turn(int delta)
         {
-            CreateText(parent, "Level Select", new Vector2(-500f, 365f), new Vector2(520f, 78f), 48f, FontStyles.Bold).alignment = TextAlignmentOptions.Left;
-            progressText = CreateText(parent, string.Empty, new Vector2(-500f, 310f), new Vector2(520f, 40f), 22f, FontStyles.Normal);
-            progressText.alignment = TextAlignmentOptions.Left;
-            progressText.color = TextMutedColor;
-
-            GameObject scrollObject = new GameObject("LevelScroll", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
-            scrollObject.transform.SetParent(parent, false);
-            RectTransform scrollRectTransform = scrollObject.GetComponent<RectTransform>();
-            scrollRectTransform.anchorMin = scrollRectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            scrollRectTransform.anchoredPosition = new Vector2(-285f, -35f);
-            scrollRectTransform.sizeDelta = new Vector2(820f, 610f);
-            scrollObject.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.045f, 0.45f);
-
-            GameObject viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
-            viewport.transform.SetParent(scrollObject.transform, false);
-            Stretch(viewport.GetComponent<RectTransform>());
-            viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.01f);
-            viewport.GetComponent<Mask>().showMaskGraphic = false;
-
-            GameObject gridObject = new GameObject("LevelGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
-            gridObject.transform.SetParent(viewport.transform, false);
-            RectTransform gridRect = gridObject.GetComponent<RectTransform>();
-            gridRect.anchorMin = new Vector2(0f, 1f);
-            gridRect.anchorMax = new Vector2(1f, 1f);
-            gridRect.pivot = new Vector2(0.5f, 1f);
-            gridRect.anchoredPosition = new Vector2(0f, -24f);
-            gridRect.sizeDelta = new Vector2(-48f, 0f);
-
-            GridLayoutGroup grid = gridObject.GetComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(136f, 118f);
-            grid.spacing = new Vector2(18f, 18f);
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 5;
-            grid.childAlignment = TextAnchor.UpperCenter;
-            ContentSizeFitter fitter = gridObject.GetComponent<ContentSizeFitter>();
-            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            ScrollRect scrollRect = scrollObject.GetComponent<ScrollRect>();
-            scrollRect.viewport = viewport.GetComponent<RectTransform>();
-            scrollRect.content = gridRect;
-            scrollRect.horizontal = false;
-            scrollRect.vertical = true;
-
-            BuildPreview(parent);
-            CreateLevelButtons(gridObject.transform);
-            RefreshProgressText();
+            chapter=Mathf.Clamp(chapter+delta,0,CampaignTheme.ChapterCount-1);
+            selected=CampaignTheme.ChapterOf(ResumeLevel())==chapter?ResumeLevel():0; Draw();
         }
-
-        private void BuildPreview(Transform parent)
+        private void StartSelected() => Load(selected);
+        private void Load(int level)
         {
-            GameObject preview = new GameObject("PreviewPanel", typeof(RectTransform), typeof(Image));
-            preview.transform.SetParent(parent, false);
-            RectTransform rect = preview.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(520f, -20f);
-            rect.sizeDelta = new Vector2(430f, 600f);
-            preview.GetComponent<Image>().color = PanelColor;
-
-            previewTitleText = CreateText(preview.transform, "Select a Level", new Vector2(0f, 205f), new Vector2(330f, 70f), 34f, FontStyles.Bold);
-            previewDetailText = CreateText(preview.transform, "Pick an unlocked card to inspect and start.", new Vector2(0f, 75f), new Vector2(330f, 190f), 22f, FontStyles.Normal);
-            previewDetailText.color = TextMutedColor;
-
-            startSelectedButton = CreateButton(preview.transform, "Start Level", AccentColor, StartSelectedLevel, false);
-            SetRect(startSelectedButton.GetComponent<RectTransform>(), new Vector2(0f, -145f), new Vector2(270f, 64f));
-            CreateButton(preview.transform, "Settings", new Color(0.12f, 0.16f, 0.22f, 0.95f), () => settingsPanel.Show(), false);
-            SetRect(preview.transform.Find("SettingsButton").GetComponent<RectTransform>(), new Vector2(0f, -225f), new Vector2(270f, 58f));
-            CreateButton(preview.transform, "Back", new Color(0.18f, 0.2f, 0.26f, 0.95f), ShowHome, true);
-            SetRect(preview.transform.Find("BackButton").GetComponent<RectTransform>(), new Vector2(0f, -295f), new Vector2(270f, 58f));
+            if(level<1 || !ProgressManager.IsUnlocked(level) || !routes.TryGetValue(level,out string name)) return;
+            // Actual level start (not clicking or navigating the atlas) owns progress persistence.
+            if(transition.IsLoading) return;
+            var gate=sheet.gameObject.AddComponent<CanvasGroup>(); gate.interactable=false;
+            transition.LoadScene(name);
         }
-
-        private void CreateLevelButtons(Transform parent)
+        private void Settings(bool compact)
         {
-            levelButtons.Clear();
-            int lastPlayed = ProgressManager.LastPlayedLevel;
-            foreach (string sceneName in levelScenes)
-            {
-                int levelNumber = ExtractNumber(sceneName);
-                bool locked = !ProgressManager.IsUnlocked(levelNumber);
-                bool completed = ProgressManager.IsCompleted(levelNumber);
-                GameObject card = new GameObject($"Level_{levelNumber:00}_Card", typeof(RectTransform), typeof(Image), typeof(Button), typeof(UIButtonAnimator), typeof(UIAudioFeedback), typeof(LevelButtonUI));
-                card.transform.SetParent(parent, false);
-                Image image = card.GetComponent<Image>();
-                Button button = card.GetComponent<Button>();
-                UIButtonAnimator animator = card.GetComponent<UIButtonAnimator>();
-                LevelButtonUI levelButton = card.GetComponent<LevelButtonUI>();
-
-                TMP_Text number = CreateText(card.transform, levelNumber.ToString("00"), new Vector2(0f, 25f), new Vector2(120f, 44f), 32f, FontStyles.Bold);
-                TMP_Text status = CreateText(card.transform, "OPEN", new Vector2(0f, -14f), new Vector2(120f, 28f), 14f, FontStyles.Bold);
-                status.color = TextMutedColor;
-                TMP_Text stars = CreateText(card.transform, "---", new Vector2(0f, -42f), new Vector2(120f, 28f), 16f, FontStyles.Normal);
-                stars.color = new Color(1f, 0.82f, 0.22f, 1f);
-
-                levelButton.Bind(button, image, number, status, stars, animator);
-                levelButton.Configure(
-                    levelNumber,
-                    locked,
-                    completed,
-                    ProgressManager.GetStars(levelNumber),
-                    levelNumber == lastPlayed,
-                    ProgressManager.GetBestTime(levelNumber),
-                    ProgressManager.GetBestMoves(levelNumber));
-                int capturedLevel = levelNumber;
-                button.onClick.AddListener(() => SelectLevel(capturedLevel));
-                levelButtons.Add(levelButton);
-            }
-
-            int defaultLevel = Mathf.Clamp(ProgressManager.LastPlayedLevel, 1, Mathf.Max(1, levelScenes.Count));
-            SelectLevel(ProgressManager.IsUnlocked(defaultLevel) ? defaultLevel : 1);
+            float w=compact?332:588, h=compact?548:432;
+            Backplate(0,0,w,h);
+            Text("Section","FIELD SETTINGS",0,compact?238:182,w-40,22,13,Accent,true);
+            Text("Title","Settings",0,compact?197:145,w-40,52,39,CampaignTheme.Paper,true);
+            var root=InterfaceKit.Place(InterfaceKit.Node(frame,"Preferences"),0,compact?0:-13,w,h);
+            first=InterfacePreferences.Draw(root,w-42,Accent,compact);
+            float y=compact?-231:-178, buttonW=compact?141:207;
+            InterfaceKit.Button(frame,"Reset","Reset progress",-(buttonW+8)*.5f,y,buttonW,44,()=>Go(Page.Reset),new Color32(250,162,150,255));
+            InterfaceKit.Button(frame,"Close","Back",(buttonW+8)*.5f,y,buttonW,44,()=>Go(settingsReturn),Accent,true,true);
         }
-
-        private SettingsPanelController BuildSettingsPanel(Transform parent)
+        private void ConfirmReset(bool compact)
         {
-            GameObject dim = new GameObject("SettingsPanel", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            dim.transform.SetParent(parent, false);
-            Stretch(dim.GetComponent<RectTransform>());
-            dim.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.62f);
-
-            GameObject panel = new GameObject("PanelCard", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(dim.transform, false);
-            RectTransform panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = new Vector2(620f, 620f);
-            panel.GetComponent<Image>().color = new Color(0.035f, 0.052f, 0.075f, 0.98f);
-
-            CreateText(panel.transform, "Settings", new Vector2(0f, 245f), new Vector2(440f, 60f), 36f, FontStyles.Bold);
-            TMP_Text musicValue = CreateText(panel.transform, "72%", new Vector2(205f, 162f), new Vector2(80f, 34f), 20f, FontStyles.Normal);
-            TMP_Text sfxValue = CreateText(panel.transform, "86%", new Vector2(205f, 82f), new Vector2(80f, 34f), 20f, FontStyles.Normal);
-            Slider musicSlider = CreateSlider(panel.transform, "Music", new Vector2(20f, 145f));
-            Slider sfxSlider = CreateSlider(panel.transform, "SFX", new Vector2(20f, 65f));
-            Toggle muteToggle = CreateToggle(panel.transform, "Mute", new Vector2(-165f, -15f));
-            TMP_Text controlsText = CreateText(panel.transform, "Controls: WASD / Arrow Keys / Swipe / D-Pad", new Vector2(0f, -80f), new Vector2(520f, 34f), 18f, FontStyles.Normal);
-            controlsText.color = TextMutedColor;
-            Button quality = CreateButton(panel.transform, $"Quality: {QualitySettings.names[QualitySettings.GetQualityLevel()]}", new Color(0.12f, 0.16f, 0.22f, 0.95f), CycleQuality, false);
-            SetRect(quality.GetComponent<RectTransform>(), new Vector2(0f, -135f), new Vector2(320f, 52f));
-            Button reset = CreateButton(panel.transform, "Reset Progress", new Color(0.44f, 0.12f, 0.17f, 0.95f), ResetProgressAndReload, true);
-            SetRect(reset.GetComponent<RectTransform>(), new Vector2(0f, -200f), new Vector2(320f, 52f));
-            Button close = CreateButton(panel.transform, "Close", AccentColor, () => settingsPanel.Hide(), true);
-            SetRect(close.GetComponent<RectTransform>(), new Vector2(0f, -265f), new Vector2(230f, 54f));
-
-            SettingsPanelController controller = dim.AddComponent<SettingsPanelController>();
-            controller.Configure(musicSlider, sfxSlider, muteToggle, musicValue, sfxValue);
-            return controller;
+            float w=compact?330:548;
+            Backplate(0,0,w,compact?338:315);
+            Text("Warning label","SAVE FILE   /   CONFIRMATION",0,119,w-44,26,13,new Color32(250,162,150,255),true);
+            Text("Title","Erase progress?",0,66,w-44,60,33,CampaignTheme.Paper,true,TextAlignmentOptions.Left,28);
+            string consequences=protectedStorage?AtlasText.T("This clears progress in this session only. The older device save stays protected.","Yalnızca bu oturumdaki ilerleme silinir. Eski cihaz kaydı korunur."):
+                storageWarning?AtlasText.T("This clears progress in this session. Device storage is unavailable; a disk copy may remain.","Bu oturumdaki ilerleme silinir. Depolama kullanılamıyor; cihazdaki eski kopya kalabilir."):
+                "Unlocked stages, ranks and personal records on this device will be erased. Your audio and display settings stay as they are.";
+            Text("Reset consequences",consequences,0,-11,w-44,94,17,CampaignTheme.Secondary);
+            float bw=(w-54)/2;
+            first=InterfaceKit.Button(frame,"Cancel reset","Keep progress",-(bw+8)*.5f,-107,bw,47,()=>Go(Page.Settings),Accent,true,true);
+            InterfaceKit.Button(frame,"Erase","Erase save",(bw+8)*.5f,-107,bw,47,()=>{
+                ProgressManager.ResetProgress(); TutorialOverlay.ResetSeen(); selected=1;chapter=0;
+                settingsReturn=Page.Home;Go(Page.Home);
+            },new Color32(250,162,150,255));
         }
-
-        private void ShowLevels()
-        {
-            ApplyMenuMode(true);
-            CubeShiftAudio.Instance.PlayMusicState(MusicState.LevelSelect);
-            RefreshProgressText();
-        }
-
-        private void ShowHome()
-        {
-            ApplyMenuMode(false);
-            CubeShiftAudio.Instance.PlayMusicState(MusicState.MainMenu);
-        }
-
-        private void ApplyMenuMode(bool showLevelSelect)
-        {
-            if (homePanel != null)
-            {
-                homePanel.SetActive(!showLevelSelect);
-            }
-
-            if (levelPanel != null)
-            {
-                levelPanel.SetActive(showLevelSelect);
-            }
-        }
-
-        private void SelectLevel(int levelNumber)
-        {
-            if (!ProgressManager.IsUnlocked(levelNumber))
-            {
-                return;
-            }
-
-            selectedLevel = levelNumber;
-            foreach (LevelButtonUI levelButton in levelButtons)
-            {
-                levelButton.SetSelected(levelButton.LevelNumber == selectedLevel);
-            }
-
-            bool completed = ProgressManager.IsCompleted(levelNumber);
-            int stars = ProgressManager.GetStars(levelNumber);
-            if (previewTitleText != null)
-            {
-                previewTitleText.text = $"Level {levelNumber:00}";
-            }
-
-            if (previewDetailText != null)
-            {
-                previewDetailText.text = completed
-                    ? BuildCompletedPreview(levelNumber, stars)
-                    : $"Selected\nLevel {levelNumber:00} is ready.";
-            }
-
-            if (startSelectedButton != null)
-            {
-                startSelectedButton.interactable = true;
-            }
-
-            CubeShiftAudio.Instance.PlayUISelect();
-        }
-
-        private void StartSelectedLevel()
-        {
-            if (selectedLevel <= 0)
-            {
-                return;
-            }
-
-            LoadLevel(selectedLevel);
-        }
-
-        private void LoadLevel(int levelNumber)
-        {
-            string sceneName = levelScenes.FirstOrDefault(scene => ExtractNumber(scene) == levelNumber);
-            if (string.IsNullOrEmpty(sceneName))
-            {
-                return;
-            }
-
-            ProgressManager.MarkLevelStarted(levelNumber);
-            transitionController.LoadScene(sceneName);
-        }
-
-        private void RefreshProgressText()
-        {
-            if (progressText == null)
-            {
-                return;
-            }
-
-            int total = levelScenes.Count;
-            progressText.text = $"Progress: {ProgressManager.CountCompleted(total)} / {total}    Unlocked: {Mathf.Min(ProgressManager.UnlockedLevel, total)}";
-        }
-
-        private static string BuildCompletedPreview(int levelNumber, int stars)
-        {
-            float bestTime = ProgressManager.GetBestTime(levelNumber);
-            int bestMoves = ProgressManager.GetBestMoves(levelNumber);
-            string bestTimeText = bestTime > 0f ? $"{bestTime:0.0}s" : "--";
-            string bestMovesText = bestMoves > 0 ? bestMoves.ToString() : "--";
-            return $"Completed\nRating: {FormatRating(stars)}\nBest Time: {bestTimeText}\nBest Moves: {bestMovesText}";
-        }
-
-        private static void CycleQuality()
-        {
-            int count = QualitySettings.names.Length;
-            if (count <= 0)
-            {
-                return;
-            }
-
-            QualitySettings.SetQualityLevel((QualitySettings.GetQualityLevel() + 1) % count, true);
-        }
-
-        private static void ResetProgressAndReload()
-        {
-            ProgressManager.ResetProgress();
-            SceneManager.LoadScene("MainMenu");
-        }
-
         private static void ExitGame()
         {
 #if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
+            UnityEditor.EditorApplication.isPlaying=false;
 #else
             Application.Quit();
 #endif
-        }
-
-        private static Canvas CreateCanvas()
-        {
-            GameObject canvasObject = new GameObject("MainMenuCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            Canvas canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-            return canvas;
-        }
-
-        private void CleanupGeneratedMenuCanvases()
-        {
-            string[] generatedNames = { "MainMenuCanvas", "MainMenuUI" };
-            foreach (string generatedName in generatedNames)
-            {
-                GameObject existing = GameObject.Find(generatedName);
-                if (existing == null || existing.transform == transform || existing.GetComponentInParent<MainMenuController>() == this)
-                {
-                    continue;
-                }
-
-                existing.SetActive(false);
-                Destroy(existing);
-            }
-        }
-
-        private SceneTransitionController BuildTransition(Transform parent)
-        {
-            Image fade = CreateImage(parent, "SceneFade", Color.clear);
-            Stretch(fade.rectTransform);
-            fade.transform.SetAsLastSibling();
-            SceneTransitionController controller = fade.gameObject.AddComponent<SceneTransitionController>();
-            return controller;
-        }
-
-        private static GameObject CreatePanel(Transform parent, string name)
-        {
-            GameObject panel = new GameObject(name, typeof(RectTransform));
-            panel.transform.SetParent(parent, false);
-            Stretch(panel.GetComponent<RectTransform>());
-            return panel;
-        }
-
-        private static Image CreateImage(Transform parent, string name, Color color)
-        {
-            GameObject imageObject = new GameObject(name, typeof(RectTransform), typeof(Image));
-            imageObject.transform.SetParent(parent, false);
-            Image image = imageObject.GetComponent<Image>();
-            image.color = color;
-            return image;
-        }
-
-        private Button CreateButton(Transform parent, string label, Color color, UnityEngine.Events.UnityAction action, bool backSound)
-        {
-            GameObject buttonObject = new GameObject($"{label}Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(UIButtonAnimator), typeof(UIAudioFeedback));
-            buttonObject.transform.SetParent(parent, false);
-            RectTransform rect = buttonObject.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(420f, 66f);
-            Image image = buttonObject.GetComponent<Image>();
-            image.color = color;
-            Button button = buttonObject.GetComponent<Button>();
-            button.onClick.AddListener(action);
-            buttonObject.GetComponent<UIAudioFeedback>().SetBackSound(backSound);
-            buttonObject.GetComponent<UIButtonAnimator>().SetColors(color, Color.Lerp(color, AccentColor, 0.35f), AccentColor);
-
-            Image shine = CreateImage(buttonObject.transform, "ButtonShine", new Color(1f, 1f, 1f, 0.055f));
-            shine.rectTransform.anchorMin = new Vector2(0f, 0.55f);
-            shine.rectTransform.anchorMax = new Vector2(1f, 1f);
-            shine.rectTransform.offsetMin = Vector2.zero;
-            shine.rectTransform.offsetMax = Vector2.zero;
-            shine.raycastTarget = false;
-
-            Image leftAccent = CreateImage(buttonObject.transform, "LeftAccent", Color.Lerp(color, Color.white, 0.35f));
-            leftAccent.rectTransform.anchorMin = new Vector2(0f, 0f);
-            leftAccent.rectTransform.anchorMax = new Vector2(0f, 1f);
-            leftAccent.rectTransform.pivot = new Vector2(0f, 0.5f);
-            leftAccent.rectTransform.anchoredPosition = Vector2.zero;
-            leftAccent.rectTransform.sizeDelta = new Vector2(6f, 0f);
-            leftAccent.raycastTarget = false;
-
-            TMP_Text text = CreateText(buttonObject.transform, label, Vector2.zero, rect.sizeDelta, 24f, FontStyles.Bold);
-            text.raycastTarget = false;
-            return button;
-        }
-
-        private static void EnsureMenuCamera()
-        {
-            Camera existing = Camera.main;
-            if (existing != null)
-            {
-                existing.clearFlags = CameraClearFlags.SolidColor;
-                existing.backgroundColor = BackgroundColor;
-                return;
-            }
-
-            GameObject cameraObject = new GameObject("MainMenuCamera", typeof(Camera));
-            Camera camera = cameraObject.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = BackgroundColor;
-            camera.orthographic = true;
-            camera.orthographicSize = 5f;
-            camera.depth = -10f;
-            cameraObject.tag = "MainCamera";
-        }
-
-        private static Slider CreateSlider(Transform parent, string label, Vector2 position)
-        {
-            CreateText(parent, label, position + new Vector2(-185f, 16f), new Vector2(120f, 34f), 20f, FontStyles.Bold).alignment = TextAlignmentOptions.Left;
-            GameObject sliderObject = new GameObject($"{label}Slider", typeof(RectTransform), typeof(Slider));
-            sliderObject.transform.SetParent(parent, false);
-            RectTransform rect = sliderObject.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = new Vector2(300f, 28f);
-
-            Image background = CreateImage(sliderObject.transform, "Background", new Color(0.08f, 0.1f, 0.14f, 1f));
-            Stretch(background.rectTransform);
-            RectTransform fillArea = CreatePanel(sliderObject.transform, "Fill Area").GetComponent<RectTransform>();
-            fillArea.offsetMin = new Vector2(8f, 6f);
-            fillArea.offsetMax = new Vector2(-8f, -6f);
-            Image fill = CreateImage(fillArea, "Fill", AccentColor);
-            fill.rectTransform.anchorMin = Vector2.zero;
-            fill.rectTransform.anchorMax = Vector2.one;
-            fill.rectTransform.offsetMin = Vector2.zero;
-            fill.rectTransform.offsetMax = Vector2.zero;
-            RectTransform handleArea = CreatePanel(sliderObject.transform, "Handle Slide Area").GetComponent<RectTransform>();
-            handleArea.offsetMin = new Vector2(8f, 0f);
-            handleArea.offsetMax = new Vector2(-8f, 0f);
-            Image handle = CreateImage(handleArea, "Handle", Color.white);
-            handle.rectTransform.sizeDelta = new Vector2(24f, 24f);
-
-            Slider slider = sliderObject.GetComponent<Slider>();
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.fillRect = fill.rectTransform;
-            slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
-            return slider;
-        }
-
-        private static Toggle CreateToggle(Transform parent, string label, Vector2 position)
-        {
-            GameObject toggleObject = new GameObject($"{label}Toggle", typeof(RectTransform), typeof(Toggle));
-            toggleObject.transform.SetParent(parent, false);
-            RectTransform rect = toggleObject.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = new Vector2(220f, 42f);
-
-            Image box = CreateImage(toggleObject.transform, "Box", new Color(0.08f, 0.1f, 0.14f, 1f));
-            SetRect(box.rectTransform, new Vector2(-82f, 0f), new Vector2(34f, 34f));
-            Image check = CreateImage(box.transform, "Check", AccentColor);
-            SetRect(check.rectTransform, Vector2.zero, new Vector2(20f, 20f));
-            TMP_Text text = CreateText(toggleObject.transform, label, new Vector2(22f, 0f), new Vector2(140f, 36f), 20f, FontStyles.Bold);
-            text.alignment = TextAlignmentOptions.Left;
-
-            Toggle toggle = toggleObject.GetComponent<Toggle>();
-            toggle.targetGraphic = box;
-            toggle.graphic = check;
-            return toggle;
-        }
-
-        private static TMP_Text CreateText(Transform parent, string value, Vector2 position, Vector2 size, float fontSize, FontStyles style)
-        {
-            GameObject textObject = new GameObject($"{SanitizeName(value)}Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObject.transform.SetParent(parent, false);
-            TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
-            text.text = value;
-            text.fontSize = fontSize;
-            text.fontStyle = style;
-            text.color = Color.white;
-            text.alignment = TextAlignmentOptions.Center;
-            text.textWrappingMode = TextWrappingModes.Normal;
-            RectTransform rect = text.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            return text;
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (FindAnyObjectByType<EventSystem>() != null)
-            {
-                return;
-            }
-
-            GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem));
-#if ENABLE_INPUT_SYSTEM
-            eventSystem.AddComponent<InputSystemUIInputModule>();
-#else
-            eventSystem.AddComponent<StandaloneInputModule>();
-#endif
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
-        private static void SetRect(RectTransform rect, Vector2 position, Vector2 size)
-        {
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-        }
-
-        private static int ExtractNumber(string sceneName)
-        {
-            string digits = new string(sceneName.Where(char.IsDigit).ToArray());
-            return int.TryParse(digits, out int number) ? number : int.MaxValue;
-        }
-
-        private static string FormatRating(int stars)
-        {
-            return Mathf.Clamp(stars, 1, 3) switch
-            {
-                3 => "S",
-                2 => "A",
-                _ => "B"
-            };
-        }
-
-        private static string SanitizeName(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return "Text";
-            }
-
-            return new string(value.Where(char.IsLetterOrDigit).ToArray());
-        }
-
-        private static Sprite CreateSoftCircleSprite()
-        {
-            const int size = 128;
-            Texture2D texture = new(size, size, TextureFormat.RGBA32, false);
-            Color[] pixels = new Color[size * size];
-            Vector2 center = Vector2.one * (size - 1) * 0.5f;
-            float radius = size * 0.48f;
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float distance = Vector2.Distance(new Vector2(x, y), center);
-                    float alpha = Mathf.Clamp01(1f - distance / radius);
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha * alpha);
-                }
-            }
-
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
     }
 }

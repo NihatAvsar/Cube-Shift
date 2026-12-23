@@ -105,3 +105,12 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Checked-in, package-free campaign QA executables
+!Tools/ProgressQA/ProgressQA.csproj
+!Tools/Audio/Tests/SoundChecks.csproj
+!Tools/TurnQA/TurnQA.csproj
+!Tools/SwipeQA/SwipeQA.csproj
+Tools/**/bin/
+Tools/**/obj/
+__pycache__/

@@ -27,7 +27,10 @@ namespace CubeShift.EditorTools
             | LevelObjective.ToggleBridge
             | LevelObjective.OneTime;
 
-        [MenuItem("Tools/Cube Shift/Create Levels 21-25")]
+        // Historical prototype exporter. Opt in only from a throwaway copy; this overwrites campaign data.
+#if CUBESHIFT_LEGACY_AUTHORING
+        [MenuItem("Tools/Cube Shift/Legacy prototypes/Create Levels 21-25")]
+#endif
         public static void CreateLevels21To25()
         {
             EnsureFolder(LevelFolder);

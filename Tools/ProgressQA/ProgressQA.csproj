@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR</DefineConstants>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/LevelDesign/FloorSilhouette.cs"/>
+    <Compile Include="../../Assets/Scripts/LevelDesign/FloorContactPatch.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/PersonalRouteTape.cs" Link="Game/PersonalRouteTape.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/AtlasLightPass.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/ChapterDiorama.cs" Link="Game/ChapterDiorama.cs"/>
+    <Compile Include="../../Assets/Scripts/Camera/PlayFrameChoice.cs" Link="Game/PlayFrameChoice.cs"/>
+    <Compile Include="../../Assets/Scripts/Camera/BoardSurveyFit.cs" Link="Game/BoardSurveyFit.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/GamepadGridPolicy.cs" Link="Game/GamepadGridPolicy.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/CampaignRules.cs" Link="Game/CampaignRules.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/CampaignLocale.cs" Link="Game/CampaignLocale.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/CampaignPreferences.cs" Link="Game/CampaignPreferences.cs"/>
+    <Compile Include="../../Assets/Scripts/Core/ProgressManager.cs" Link="Game/ProgressManager.cs"/>
+  </ItemGroup>
+</Project>

@@ -17,7 +17,8 @@ namespace CubeShift.LevelDesign
         IceLanding,
         PressurePlate,
         ToggleBridge,
-        OneTime
+        OneTime,
+        Turntable = 16
     }
 
     [System.Flags]
@@ -30,6 +31,7 @@ namespace CubeShift.LevelDesign
         IceSlide = 1 << 3,
         PressurePlate = 1 << 4,
         ToggleBridge = 1 << 5,
-        OneTime = 1 << 6
+        OneTime = 1 << 6,
+        Turntable = 1 << 7
     }
 }

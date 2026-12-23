@@ -1,4 +1,5 @@
 using System.Collections;
+using CubeShift.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -12,6 +13,7 @@ namespace CubeShift.UI
         [SerializeField] private Color fadeColor = new(0.01f, 0.015f, 0.025f, 1f);
 
         private bool loading;
+        public bool IsLoading => loading;
 
         private void Awake()
         {
@@ -43,7 +45,7 @@ namespace CubeShift.UI
             if (fadeImage != null)
             {
                 fadeImage.raycastTarget = true;
-                yield return Fade(0f, 1f);
+                if (!PresentationSettings.ReducedEffects && fadeSeconds > 0f) yield return Fade(0f, 1f);
             }
 
             SceneManager.LoadScene(sceneName);

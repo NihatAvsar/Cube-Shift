@@ -1,429 +1,471 @@
-using CubeShift.Audio;
+using CubeShift.Core;
+using CubeShift.Cameras;
+using CubeShift.LevelDesign;
+using CubeShift.Player;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-#if ENABLE_INPUT_SYSTEM
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
-#endif
-
 namespace CubeShift.UI
 {
     [DefaultExecutionOrder(-500)]
     public sealed class GameplayPauseMenu : MonoBehaviour
     {
-        private const string MainMenuSceneName = "MainMenu";
+        private enum Tab { Pause, Notes, Checklist, Guide, PersonalRoute, Survey, Settings, Restart }
         private static GameplayPauseMenu instance;
-
+        public static bool IsPaused => instance!=null && instance.paused;
         private Canvas canvas;
-        private GameObject pauseButtonObject;
-        private GameObject overlayObject;
-        private Slider musicSlider;
-        private Slider sfxSlider;
-        private Toggle muteToggle;
-        private TMP_Text musicValueText;
-        private TMP_Text sfxValueText;
-        private bool paused;
-        private float previousTimeScale = 1f;
-
-        private static readonly Color AccentColor = new(0.05f, 0.78f, 0.9f, 1f);
-        private static readonly Color PanelColor = new(0.035f, 0.052f, 0.075f, 0.98f);
-        private static readonly Color MutedTextColor = new(0.66f, 0.75f, 0.82f, 1f);
+        private InterfaceViewport view;
+        private RectTransform panel, frame;
+        private Button pauseButton;
+        private Selectable modalDefault;
+        private GameObject dim;
+        private Scene boundScene;
+        private bool hasScene;
+        private int stage;
+        private bool paused, notesFromPlay, requireShortcutRelease;
+        private bool hasFocus=true, suspended, surveyUnavailable, peeking;
+        private readonly SurveyPeekLatch peekLatch=new();
+        private int guidePage, savedBoundary;
+        private PersonalRouteRecord savedRoute;
+        private float previousTimeScale=1;
+        private Tab tab;
+        private Color Accent=>CampaignTheme.AccentForChapter(CampaignTheme.ChapterOf(stage));
+        private static LevelManager Manager=>LevelManager.Instance;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
-            EnsureExists();
+            if(instance!=null) return;
+            var go=new GameObject("GameplayPauseMenu");
+            go.AddComponent<GameplayPauseMenu>();
         }
-
-        private static void EnsureExists()
-        {
-            if (instance != null)
-            {
-                return;
-            }
-
-            GameObject menuObject = new GameObject("GameplayPauseMenu");
-            DontDestroyOnLoad(menuObject);
-            instance = menuObject.AddComponent<GameplayPauseMenu>();
-        }
-
         private void Awake()
         {
-            if (instance != null && instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
-            instance = this;
-            DontDestroyOnLoad(gameObject);
-            EnsureEventSystem();
+            if(instance!=null && instance!=this){Destroy(gameObject);return;}
+            instance=this; DontDestroyOnLoad(gameObject);
         }
-
-        private void OnEnable()
-        {
-            SceneManager.sceneLoaded += HandleSceneLoaded;
-        }
-
+        private void OnEnable(){SceneManager.sceneLoaded+=Loaded;CampaignLocale.Changed+=Relocalize;}
         private void OnDisable()
         {
-            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded-=Loaded;CampaignLocale.Changed-=Relocalize;
+            EndSurvey();peeking=false;peekLatch.Reset();savedRoute=null;
+            if(paused)
+            {
+                FindAnyObjectByType<PlayerCubeController>()?.CancelBufferedInput();
+                Time.timeScale=previousTimeScale;paused=false;
+                InterfaceKit.Remove(panel);panel=null;frame=null;
+                if(dim!=null)dim.SetActive(false);
+            }
         }
-
-        private void Start()
+        private void OnDestroy() { if(instance==this) instance=null; }
+        private void Start()=>Enter(SceneManager.GetActiveScene());
+        // Mobile backgrounding never leaves a rolling cube or a timing record running unattended.
+        private void OnApplicationFocus(bool focused)
         {
-            RebuildForScene(SceneManager.GetActiveScene());
+            hasFocus=focused;
+            if(!focused)
+            {
+                requireShortcutRelease=true;
+                if(peeking)PromotePeek(Tab.Pause);
+                peekLatch.Reset();
+            }
         }
-
+        private void OnApplicationPause(bool value)
+        {
+            suspended=value;
+            if(value)
+            {
+                requireShortcutRelease=true;
+                if(peeking)PromotePeek(Tab.Pause);
+                peekLatch.Reset();
+            }
+            if(value && Application.isMobilePlatform && !paused && view!=null)Pause();
+        }
+#if UNITY_EDITOR
+        public void RehearsePeekInterruptionForQA(bool suspend)
+        {
+            if(!Application.isBatchMode)throw new System.InvalidOperationException("Isolated batch session only.");
+            if(suspend){OnApplicationPause(true);OnApplicationPause(false);}
+            else{OnApplicationFocus(false);OnApplicationFocus(true);}
+        }
+#endif
+        private void Loaded(Scene s,LoadSceneMode mode)=>Enter(s);
+        private void Enter(Scene s)
+        {
+            if(hasScene && boundScene==s) return;
+            EndSurvey();peeking=false;peekLatch.Reset();savedRoute=null;surveyUnavailable=false;
+            hasScene=true;boundScene=s;
+            if(view!=null) view.LayoutChanged-=Layout;
+            if(canvas!=null) InterfaceKit.Remove(canvas.transform);
+            canvas=null;view=null;panel=null;frame=null;pauseButton=null;dim=null;
+            if(paused) Time.timeScale=previousTimeScale;
+            requireShortcutRelease=true;
+            paused=false;stage=CampaignTheme.SceneLevel(s.name);
+            if(stage<1)return;
+            InterfaceKit.EnsureEventSystem(s);
+            view=InterfaceViewport.Create(transform,"Pause canvas",80,out canvas);
+            view.LayoutChanged+=Layout;
+            pauseButton=InterfaceKit.Button(view.transform,"Pause","Pause",0,0,72,44,Pause,Accent);
+            DisableNavigation(pauseButton);
+            InterfaceKit.Pin(pauseButton.GetComponent<RectTransform>(),Vector2.one,Vector2.one,-8,-8,72,44);
+            // Full-bleed blocker lives under the safe-area container; interactive controls stay inside it.
+            var blocker=InterfaceKit.Box(canvas.transform,"Modal shade",0,0,1,1,new Color32(4,10,16,226),true);
+            dim=blocker.gameObject; InterfaceKit.Stretch(blocker.rectTransform); blocker.transform.SetAsFirstSibling();
+            dim.SetActive(false);
+        }
+        internal static void DisableNavigation(Selectable s)
+        {
+            var n=s.navigation; n.mode=Navigation.Mode.None;s.navigation=n;
+        }
         private void Update()
         {
-            if (!IsLevelScene(SceneManager.GetActiveScene()))
+            if(view==null) return;
+            bool finished=Manager==null || Manager.IsTransitioning || Manager.IsLevelComplete;
+            if(finished)
             {
+                if(peeking)Resume();
+                peekLatch.Reset();
+            }
+            if(pauseButton!=null && pauseButton.gameObject.activeSelf!=(!paused && !finished))
+                pauseButton.gameObject.SetActive(!paused && !finished);
+            if(finished)return;
+            if(!hasFocus || suspended || !InterfaceInputGuard.Ready)
+            {
+                if(peeking)PromotePeek(Tab.Pause);
+                peekLatch.Reset();return;
+            }
+            bool pausePressed=InterfaceKit.PausePressed(),notesPressed=InterfaceKit.NotesPressed();
+            if(peeking)
+            {
+                // A sticky modal owns itself; the release of a former peek must never close it.
+                if(pausePressed || notesPressed || !CameraFollow.IsSurveying)
+                {
+                    PromotePeek(notesPressed&&!pausePressed?Tab.Notes:Tab.Pause);return;
+                }
+                var action=InterfaceKit.ReadPeek(peekLatch);
+                if(action==SurveyPeekLatch.Action.Release){Resume();return;}
+                if(action==SurveyPeekLatch.Action.Interrupted)PromotePeek(Tab.Pause);
+                return; // no Tab navigation or submit targets on a held peek
+            }
+            if(requireShortcutRelease)
+            {
+                if(InterfaceKit.ModalShortcutHeld()){peekLatch.Reset();return;}
+                requireShortcutRelease=false;
+            }
+            if(paused)
+            {
+                peekLatch.Reset();InterfaceKit.Navigate(panel,modalDefault);
+                if(pausePressed)Back();
+                else if(notesPressed && tab==Tab.Notes)Back();
                 return;
             }
-
-            if (WasPausePressed())
-            {
-                if (paused)
-                {
-                    Resume();
-                }
-                else
-                {
-                    Pause();
-                }
-            }
+            // Pause/Notes win simultaneous edges. A held peek button must return to neutral
+            // after that modal closes, not open the camera behind the player's chosen menu.
+            if(pausePressed){Pause();return;}
+            if(notesPressed){OpenNotes();return;}
+            if(Time.timeScale<=0){peekLatch.Reset();return;}
+            if(InterfaceKit.ReadPeek(peekLatch)==SurveyPeekLatch.Action.Open)Begin(Tab.Survey,true);
         }
-
-        private static bool WasPausePressed()
+        private void Layout(){ if(paused)Relocalize(); }
+        private void Relocalize()
         {
-#if ENABLE_INPUT_SYSTEM
-            Keyboard keyboard = Keyboard.current;
-            return keyboard != null
-                && (keyboard.escapeKey.wasPressedThisFrame
-                    || keyboard.pKey.wasPressedThisFrame
-                    || keyboard.spaceKey.wasPressedThisFrame);
-#else
-            return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Space);
-#endif
+            if(pauseButton!=null)InterfaceKit.SetLabel(pauseButton,"Pause");
+            if(!paused || view==null)return;
+            string key=InterfaceKit.FocusKey(panel);DrawModal();InterfaceKit.RestoreFocusKey(panel,key);
         }
-
-        public void Pause()
+        public void Pause()=>Begin(Tab.Pause);
+        public static void OpenNotes() { if(instance!=null) instance.Begin(Tab.Notes); }
+        private void Begin(Tab start,bool openPeek=false)
         {
-            if (paused)
+            if(paused || view==null || Manager==null || Manager.IsTransitioning || Manager.IsLevelComplete)
+            {if(openPeek)peekLatch.Reset();return;}
+            if(!openPeek)peekLatch.Reset();
+            // A modal can open and close within one frame; invalidate every pending movement edge now.
+            FindAnyObjectByType<PlayerCubeController>()?.CancelBufferedInput();
+            previousTimeScale=Time.timeScale>0?Time.timeScale:1;
+            paused=true; Time.timeScale=0;notesFromPlay=start==Tab.Notes;
+            requireShortcutRelease|=InterfaceKit.ModalShortcutHeld();
+            tab=start;peeking=openPeek;if(pauseButton!=null)pauseButton.gameObject.SetActive(false);
+            MobileGameplayControls.SyncVisibility();TutorialOverlay.SyncVisibility();
+            // A quick peek is deliberately top-down so a nearby face-lock pip cannot hide
+            // behind the resting cube. The sticky Survey's own entry and projection toggle
+            // remain unchanged; this camera's saved play pose is restored on every exit.
+            if(openPeek && (!CameraFollow.TrySetSurvey(true) ||
+                (!CameraFollow.SurveyIsPlan && !CameraFollow.ToggleSurveyPlan()) || !CameraFollow.SurveyIsPlan))
             {
-                return;
+                // A degenerate/unsupported plan fit must not leave time paused or an iso
+                // camera stuck. End the same owned survey and require another fresh edge.
+                Resume();return;
             }
-
-            paused = true;
-            previousTimeScale = Time.timeScale;
-            Time.timeScale = 0f;
-            RefreshAudioControls();
-            if (overlayObject != null)
-            {
-                overlayObject.SetActive(true);
-            }
-
-            CubeShiftAudio.Instance.PlayUIClick();
+            DrawModal();
         }
-
+        private void PromotePeek(Tab destination)
+        {
+            if(!peeking || !paused)return;
+            if(view==null || dim==null || Manager==null || Manager.IsTransitioning || Manager.IsLevelComplete)
+            {Resume();return;}
+            EndSurvey();peeking=false;peekLatch.Reset();notesFromPlay=false;
+            FindAnyObjectByType<PlayerCubeController>()?.CancelBufferedInput();
+            requireShortcutRelease=true;
+            tab=destination;
+            DrawModal();
+        }
         public void Resume()
         {
-            if (!paused)
-            {
-                return;
-            }
-
-            paused = false;
-            Time.timeScale = previousTimeScale <= 0f ? 1f : previousTimeScale;
-            if (overlayObject != null)
-            {
-                overlayObject.SetActive(false);
-            }
-
-            CubeShiftAudio.Instance.PlayUIBack();
+            if(!paused) return;
+            EndSurvey();peeking=false;peekLatch.Reset();savedRoute=null;
+            FindAnyObjectByType<PlayerCubeController>()?.CancelBufferedInput();
+            paused=false;Time.timeScale=previousTimeScale;
+            requireShortcutRelease|=InterfaceKit.ModalShortcutHeld();
+            MobileGameplayControls.SyncVisibility();TutorialOverlay.SyncVisibility();
+            InterfaceKit.Remove(panel);panel=null;frame=null;if(dim!=null)dim.SetActive(false);
+            if(pauseButton!=null)pauseButton.gameObject.SetActive(true);
+            if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
         }
-
         public void ExitToMainMenu()
         {
-            paused = false;
-            Time.timeScale = 1f;
-            CubeShiftAudio.Instance.PlayUIBack();
-            SceneManager.LoadScene(MainMenuSceneName);
+            Resume();
+            MainMenuController.RequestAtlasOnArrival();
+            if(Manager!=null)Manager.LoadMainMenu();else SceneManager.LoadScene("MainMenu");
         }
-
-        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        private void Back()
         {
-            paused = false;
-            Time.timeScale = 1f;
-            RebuildForScene(scene);
+            if(tab==Tab.Survey){EndSurvey();tab=Tab.Pause;DrawModal();return;}
+            if(tab==Tab.PersonalRoute){savedRoute=null;tab=Tab.Guide;DrawModal();return;}
+            if(tab==Tab.Checklist || tab==Tab.Guide) {tab=Tab.Notes;DrawModal();return;}
+            if(tab==Tab.Pause || (tab==Tab.Notes&&notesFromPlay)) Resume();
+            else {tab=Tab.Pause;DrawModal();}
         }
-
-        private void RebuildForScene(Scene scene)
+        private void OpenSurvey()
         {
-            if (canvas != null)
+            if(!paused || tab!=Tab.Pause)return;
+            if(!CameraFollow.TrySetSurvey(true)){surveyUnavailable=true;DrawModal();return;}
+            tab=Tab.Survey;DrawModal();
+        }
+        private void EndSurvey()
+        {
+            if(paused && tab==Tab.Survey && CameraFollow.IsSurveying)CameraFollow.TrySetSurvey(false);
+        }
+        private void Show(Tab t){tab=t;notesFromPlay=false;DrawModal();}
+        private void DrawModal()
+        {
+            InterfaceKit.Remove(panel);dim.SetActive(true);
+            // Survey blocks clicks but must not dim the physical board it is designed to show.
+            dim.GetComponent<Image>().color=tab==Tab.Survey?Color.clear:new Color32(4,10,16,226);
+            panel=InterfaceKit.Node(view.transform,"Modal "+tab);InterfaceKit.Stretch(panel);
+            bool small=view.Compact;
+            if(tab==Tab.Survey){modalDefault=DrawSurvey(small);InterfaceKit.Focus(modalDefault);return;}
+            float w=small?332:((tab==Tab.Notes || tab==Tab.PersonalRoute)?764:526), h=small?548:430;
+            frame=InterfaceKit.Box(panel,"Sheet",0,0,w,h,CampaignTheme.Inset,true).rectTransform;
+            var header=InterfaceKit.Label(frame,"Eyebrow",AtlasText.T("FIELD ATLAS    /    ","SAHA ATLASI    /    ")+CampaignLocale.Upper(CampaignTheme.ChapterName(CampaignTheme.ChapterOf(stage))),
+                0,h*.5f-26,w-42,22,13,Accent,true);
+            InterfaceKit.Box(frame,"Rule",0,h*.5f-43,w-42,1,Accent);
+            Selectable first=null;
+            switch(tab)
             {
-                Destroy(canvas.gameObject);
-                canvas = null;
+                case Tab.Pause:
+                    var data=Manager!=null?Manager.ActiveLevel:null;
+                    InterfaceKit.Label(frame,"Paused","Paused",0,h*.5f-87,w-42,63,39,CampaignTheme.Paper,true);
+                    InterfaceKit.Label(frame,"Paused stage",AtlasText.T("Stage ","Bölüm ")+stage.ToString("00")+"   /   "+MainMenuController.StageTitle(stage,data),0,h*.5f-135,w-42,45,17,CampaignTheme.Secondary,false,TextAlignmentOptions.Left,14);
+                    float y=small?55:37, step=small?52:44,bw=w-48,bh=small?45:39;
+                    first=InterfaceKit.Button(frame,"Resume","Resume",0,y,bw,bh,Resume,Accent,true);
+                    InterfaceKit.Button(frame,"Notes","Route notes",0,y-step,bw,bh,()=>Show(Tab.Notes),Accent);
+                    var survey=InterfaceKit.Button(frame,"Survey",surveyUnavailable?AtlasText.T("Survey unavailable","Genel görünüm kullanılamıyor"):AtlasText.T("Survey board","Tahtanın genel görünümü"),
+                        0,y-step*2,bw,bh,OpenSurvey,Accent);survey.interactable=!surveyUnavailable;
+                    InterfaceKit.Button(frame,"Settings","Settings",0,y-step*3,bw,bh,()=>Show(Tab.Settings),Accent);
+                    InterfaceKit.Button(frame,"Restart","Restart stage",0,y-step*4,bw,bh,()=>Show(Tab.Restart),Accent);
+                    InterfaceKit.Button(frame,"Atlas","Stage atlas",0,y-step*5,bw,bh,ExitToMainMenu,Accent,false,true);
+                    break;
+                case Tab.Settings:
+                    InterfaceKit.Label(frame,"Settings","Settings",0,h*.5f-79,w-43,52,36,CampaignTheme.Paper,true);
+                    var controls=InterfaceKit.Place(InterfaceKit.Node(frame,"Preferences"),0,small?0:-14,w,h);
+                    first=InterfacePreferences.Draw(controls,w-46,Accent,small);
+                    InterfaceKit.Button(frame,"Back","Back to pause",0,-h*.5f+36,w-44,45,Back,Accent,true,true);
+                    break;
+                case Tab.Notes:
+                    first=DrawNotes(small,w,h);break;
+                case Tab.Checklist:
+                    first=DrawChecklist(w,h);break;
+                case Tab.Guide:
+                    first=DrawGuide(w,h);break;
+                case Tab.PersonalRoute:
+                    first=DrawSavedRoute(small,w,h);break;
+                case Tab.Restart:
+                    InterfaceKit.Label(frame,"Restart heading","Restart this stage?",0,73,w-44,73,34,CampaignTheme.Paper,true,TextAlignmentOptions.Left,27);
+                    InterfaceKit.Label(frame,"Restart help","This attempt will start again from its first tile. Unlocked stages and saved records stay intact.",0,-7,w-44,93,18,CampaignTheme.Secondary);
+                    first=InterfaceKit.Button(frame,"Keep playing","Keep playing",0,-90,w-44,45,Resume,Accent,true,true);
+                    InterfaceKit.Button(frame,"Confirm restart","Restart stage",0,-145,w-44,43,()=>{ Resume();Manager?.RestartLevel(); },new Color32(249,166,150,255));
+                    break;
             }
-
-            if (!IsLevelScene(scene))
+            modalDefault=first;InterfaceKit.Focus(first);
+        }
+        private Selectable DrawSurvey(bool small)
+        {
+            // The board fitter budgets 54+6 units above, 50+6 below and 8 units laterally inside Screen.safeArea.
+            Color bar=new Color32(13,27,35,230);
+            RectTransform Strip(string name,bool top,float h)
             {
-                return;
+                var s=InterfaceKit.Box(panel,name,0,0,0,h,bar).rectTransform;
+                s.anchorMin=new Vector2(0,top?1:0);s.anchorMax=new Vector2(1,top?1:0);
+                s.pivot=new Vector2(.5f,top?1:0);s.anchoredPosition=Vector2.zero;s.sizeDelta=new Vector2(0,h);
+                return s;
             }
-
-            BuildCanvas();
-            BuildPauseButton();
-            BuildOverlay();
-            RefreshAudioControls();
-        }
-
-        private void BuildCanvas()
-        {
-            GameObject canvasObject = new GameObject("GameplayPauseCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-            canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 50;
-
-            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-        }
-
-        private void BuildPauseButton()
-        {
-            Button button = CreateButton(canvas.transform, "Pause", new Color(0.06f, 0.12f, 0.16f, 0.86f), Pause);
-            pauseButtonObject = button.gameObject;
-            RectTransform rect = pauseButtonObject.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 1f);
-            rect.anchoredPosition = new Vector2(-28f, -28f);
-            rect.sizeDelta = new Vector2(132f, 52f);
-        }
-
-        private void BuildOverlay()
-        {
-            overlayObject = new GameObject("PauseOverlay", typeof(RectTransform), typeof(Image));
-            overlayObject.transform.SetParent(canvas.transform, false);
-            RectTransform overlayRect = overlayObject.GetComponent<RectTransform>();
-            Stretch(overlayRect);
-            overlayObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.68f);
-
-            GameObject panel = new GameObject("PausePanel", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(overlayObject.transform, false);
-            RectTransform panelRect = panel.GetComponent<RectTransform>();
-            panelRect.anchorMin = panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-            panelRect.sizeDelta = new Vector2(560f, 620f);
-            panel.GetComponent<Image>().color = PanelColor;
-
-            CreateText(panel.transform, "Paused", new Vector2(0f, 230f), new Vector2(420f, 64f), 44f, FontStyles.Bold);
-            CreateText(panel.transform, "Audio", new Vector2(-170f, 120f), new Vector2(160f, 34f), 24f, FontStyles.Bold).alignment = TextAlignmentOptions.Left;
-
-            musicValueText = CreateText(panel.transform, "0%", new Vector2(185f, 68f), new Vector2(90f, 34f), 20f, FontStyles.Normal);
-            sfxValueText = CreateText(panel.transform, "0%", new Vector2(185f, -12f), new Vector2(90f, 34f), 20f, FontStyles.Normal);
-            musicSlider = CreateSlider(panel.transform, "Music", new Vector2(0f, 52f));
-            sfxSlider = CreateSlider(panel.transform, "SFX", new Vector2(0f, -28f));
-            muteToggle = CreateToggle(panel.transform, "Mute", new Vector2(-145f, -105f));
-
-            musicSlider.onValueChanged.AddListener(HandleMusicChanged);
-            sfxSlider.onValueChanged.AddListener(HandleSfxChanged);
-            muteToggle.onValueChanged.AddListener(HandleMuteChanged);
-
-            Button continueButton = CreateButton(panel.transform, "Continue", AccentColor, Resume);
-            SetRect(continueButton.GetComponent<RectTransform>(), new Vector2(0f, -190f), new Vector2(300f, 62f));
-            Button exitButton = CreateButton(panel.transform, "Exit", new Color(0.44f, 0.12f, 0.17f, 0.95f), ExitToMainMenu);
-            SetRect(exitButton.GetComponent<RectTransform>(), new Vector2(0f, -270f), new Vector2(300f, 62f));
-
-            overlayObject.SetActive(false);
-        }
-
-        private void RefreshAudioControls()
-        {
-            CubeShiftAudio audio = CubeShiftAudio.Instance;
-            if (musicSlider != null)
+            var top=Strip("Survey heading strip",true,54);
+            var bottom=Strip("Survey return strip",false,50);
+            InterfaceKit.Label(top,"Survey heading",AtlasText.T("Board survey","Tahtanın genel görünümü"),0,9,small?340:690,25,
+                18,CampaignTheme.Paper,true,TextAlignmentOptions.Center,15);
+            string Status()
             {
-                musicSlider.SetValueWithoutNotify(audio.MusicVolume);
+                string mode=CameraFollow.SurveyIsPlan?AtlasText.T("Top view","Üstten görünüm"):AtlasText.T("Isometric","İzometrik");
+                return AtlasText.T("Paused  /  ","Oyun durdu  /  ")+mode+"    •    "+AtlasText.T("Stage ","Bölüm ")+stage.ToString("00");
             }
-
-            if (sfxSlider != null)
+            string Alternative()=>CameraFollow.SurveyIsPlan?AtlasText.T("Isometric view","İzometrik görünüm"):AtlasText.T("Top view","Üstten görünüm");
+            var status=InterfaceKit.Label(top,"Survey status",Status(),0,-12,small?340:690,20,13,Accent,false,TextAlignmentOptions.Center,11);
+            if(peeking)
             {
-                sfxSlider.SetValueWithoutNotify(audio.SfxVolume);
+                string hint=peekLatch.Owner==SurveyPeekLatch.Origin.Keyboard?
+                    AtlasText.T("Top view / release Tab to play","Üstten görünüm / dönmek için Tab'ı bırak"):
+                    AtlasText.T("Top view / release RB/R1 to play","Üstten görünüm / dönmek için RB/R1'i bırak");
+                InterfaceKit.Label(bottom,"Peek release",hint,0,0,small?322:660,45,17,CampaignTheme.Paper,true,TextAlignmentOptions.Center,13);
+                if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
+                return null;
             }
-
-            if (muteToggle != null)
+            float bw=small?140:184,x=(bw+8)*.5f;
+            Button projection=null;
+            projection=InterfaceKit.Button(bottom,"Survey projection",Alternative(),-x,0,bw,42,()=>
             {
-                muteToggle.SetIsOnWithoutNotify(audio.Muted);
-            }
-
-            UpdateAudioLabels();
+                if(!paused || tab!=Tab.Survey)return;
+                CameraFollow.ToggleSurveyPlan();InterfaceKit.SetLabel(projection,Alternative());status.text=Status();
+            },Accent);
+            return InterfaceKit.Button(bottom,"Leave survey",AtlasText.T("Back to pause","Duraklama menüsü"),x,0,bw,42,Back,Accent,true,true);
         }
 
-        private void HandleMusicChanged(float value)
+        private Selectable DrawGuide(float w,float h)
         {
-            CubeShiftAudio.Instance.SetMusicVolume(value);
-            UpdateAudioLabels();
-        }
-
-        private void HandleSfxChanged(float value)
-        {
-            CubeShiftAudio.Instance.SetSfxVolume(value);
-            CubeShiftAudio.Instance.PlayUISelect();
-            UpdateAudioLabels();
-        }
-
-        private void HandleMuteChanged(bool value)
-        {
-            CubeShiftAudio.Instance.SetMuted(value);
-            UpdateAudioLabels();
-        }
-
-        private void UpdateAudioLabels()
-        {
-            if (musicValueText != null && musicSlider != null)
+            var data=Manager!=null?Manager.ActiveLevel:CampaignAtlas.Level(stage);
+            var entries=FieldKey.Read(data);int pages=Mathf.Max(1,(entries.Count+2)/3);
+            guidePage=Mathf.Clamp(guidePage,0,pages-1);
+            float top=h*.5f;bool small=view.Compact;
+            InterfaceKit.Label(frame,"Guide heading",AtlasText.T("Field guide","Oyun rehberi"),0,top-75,w-44,52,32,CampaignTheme.Paper,true);
+            float pagerY=top-121;
+            var prev=InterfaceKit.Button(frame,"Previous guide page","<",-w*.5f+46,pagerY,44,40,()=>{guidePage--;DrawModal();},Accent);
+            var next=InterfaceKit.Button(frame,"Next guide page",">",w*.5f-46,pagerY,44,40,()=>{guidePage++;DrawModal();},Accent);
+            prev.interactable=guidePage>0;next.interactable=guidePage<pages-1;
+            string caption=guidePage==0?AtlasText.T("Controls","Kontroller"):AtlasText.T("Tiles","Karolar");
+            InterfaceKit.Label(frame,"Guide page",caption+"   "+(guidePage+1)+" / "+pages,0,pagerY,w-150,29,16,Accent,true,TextAlignmentOptions.Center,13);
+            for(int i=0;i<3 && guidePage*3+i<entries.Count;i++)
             {
-                musicValueText.text = $"{Mathf.RoundToInt(musicSlider.value * 100f)}%";
+                var note=entries[guidePage*3+i];
+                float y=top-(small?172:159)-i*(small?91:70);
+                InterfaceKit.Label(frame,"Key title "+i,note.Title,0,y,w-46,24,16,Accent,true);
+                InterfaceKit.Label(frame,"Key description "+i,note.Body,0,y-(small?38:29),w-46,small?56:40,small?15:16,
+                    CampaignTheme.Paper,false,TextAlignmentOptions.Left,small?12:13);
             }
+            bool available=PersonalRouteNotebook.TryRead(data,out _);
+            float lowerWidth=small?w-44:(w-58)*.5f, lowerX=small?0:(lowerWidth+10)*.5f;
+            // This is always clearly labelled, but a route is exposed only after the player legitimately records one
+            // for the exact authored layout. Legacy clears, migrated scores and unstarted stages reveal no moves.
+            var best=InterfaceKit.Button(frame,"My best route",available?AtlasText.T("My best route","En iyi rotam"):AtlasText.T("No recorded route yet","Henüz kayıtlı rota yok"),
+                -lowerX,small?-184:-top+32,lowerWidth,43,OpenSavedRoute,Accent);
+            best.interactable=available;
+            var close=InterfaceKit.Button(frame,"Back from key","Back to route notes",lowerX,-top+32,lowerWidth,43,Back,Accent,true,true);
+            return next.interactable?next:prev.interactable?prev:available?best:close;
+        }
 
-            if (sfxValueText != null && sfxSlider != null)
+        private void OpenSavedRoute()
+        {
+            if(!paused || tab!=Tab.Guide || Manager==null ||
+                !PersonalRouteNotebook.TryRead(Manager.ActiveLevel,out savedRoute)){savedRoute=null;return;}
+            savedBoundary=0;tab=Tab.PersonalRoute;DrawModal();
+        }
+        private Selectable DrawSavedRoute(bool compact,float w,float h)
+        {
+            if(savedRoute==null || Manager==null || Manager.ActiveLevel==null)
             {
-                sfxValueText.text = $"{Mathf.RoundToInt(sfxSlider.value * 100f)}%";
+                tab=Tab.Guide;
+                DrawModal();return modalDefault;
             }
+            var page=new PersonalRoutePage(frame,Manager.ActiveLevel,savedRoute,savedBoundary,CampaignTheme.ChapterOf(stage),
+                compact,w,h,Accent,i=>savedBoundary=i,Back);
+            return page.Preferred;
         }
 
-        private static bool IsLevelScene(Scene scene)
+        private Selectable DrawChecklist(float w,float h)
         {
-            return scene.IsValid() && scene.name.StartsWith("Level_");
-        }
-
-        private static Button CreateButton(Transform parent, string label, Color color, UnityEngine.Events.UnityAction action)
-        {
-            GameObject buttonObject = new GameObject($"{label}Button", typeof(RectTransform), typeof(Image), typeof(Button), typeof(UIButtonAnimator), typeof(UIAudioFeedback));
-            buttonObject.transform.SetParent(parent, false);
-            Image image = buttonObject.GetComponent<Image>();
-            image.color = color;
-            Button button = buttonObject.GetComponent<Button>();
-            button.onClick.AddListener(action);
-            buttonObject.GetComponent<UIButtonAnimator>().SetColors(color, Color.Lerp(color, AccentColor, 0.35f), AccentColor);
-
-            TMP_Text text = CreateText(buttonObject.transform, label, Vector2.zero, new Vector2(300f, 62f), 24f, FontStyles.Bold);
-            text.raycastTarget = false;
-            return button;
-        }
-
-        private static Slider CreateSlider(Transform parent, string label, Vector2 position)
-        {
-            CreateText(parent, label, position + new Vector2(-185f, 16f), new Vector2(120f, 34f), 20f, FontStyles.Bold).alignment = TextAlignmentOptions.Left;
-            GameObject sliderObject = new GameObject($"{label}Slider", typeof(RectTransform), typeof(Slider));
-            sliderObject.transform.SetParent(parent, false);
-            SetRect(sliderObject.GetComponent<RectTransform>(), position, new Vector2(300f, 28f));
-
-            Image background = CreateImage(sliderObject.transform, "Background", new Color(0.08f, 0.1f, 0.14f, 1f));
-            Stretch(background.rectTransform);
-            RectTransform fillArea = new GameObject("Fill Area", typeof(RectTransform)).GetComponent<RectTransform>();
-            fillArea.transform.SetParent(sliderObject.transform, false);
-            Stretch(fillArea);
-            fillArea.offsetMin = new Vector2(8f, 6f);
-            fillArea.offsetMax = new Vector2(-8f, -6f);
-            Image fill = CreateImage(fillArea, "Fill", AccentColor);
-            Stretch(fill.rectTransform);
-
-            RectTransform handleArea = new GameObject("Handle Slide Area", typeof(RectTransform)).GetComponent<RectTransform>();
-            handleArea.transform.SetParent(sliderObject.transform, false);
-            Stretch(handleArea);
-            handleArea.offsetMin = new Vector2(8f, 0f);
-            handleArea.offsetMax = new Vector2(-8f, 0f);
-            Image handle = CreateImage(handleArea, "Handle", Color.white);
-            handle.rectTransform.sizeDelta = new Vector2(24f, 24f);
-
-            Slider slider = sliderObject.GetComponent<Slider>();
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.fillRect = fill.rectTransform;
-            slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
-            return slider;
-        }
-
-        private static Toggle CreateToggle(Transform parent, string label, Vector2 position)
-        {
-            GameObject toggleObject = new GameObject($"{label}Toggle", typeof(RectTransform), typeof(Toggle));
-            toggleObject.transform.SetParent(parent, false);
-            SetRect(toggleObject.GetComponent<RectTransform>(), position, new Vector2(220f, 42f));
-
-            Image box = CreateImage(toggleObject.transform, "Box", new Color(0.08f, 0.1f, 0.14f, 1f));
-            SetRect(box.rectTransform, new Vector2(-82f, 0f), new Vector2(34f, 34f));
-            Image check = CreateImage(box.transform, "Check", AccentColor);
-            SetRect(check.rectTransform, Vector2.zero, new Vector2(20f, 20f));
-            TMP_Text text = CreateText(toggleObject.transform, label, new Vector2(22f, 0f), new Vector2(140f, 36f), 20f, FontStyles.Bold);
-            text.alignment = TextAlignmentOptions.Left;
-
-            Toggle toggle = toggleObject.GetComponent<Toggle>();
-            toggle.targetGraphic = box;
-            toggle.graphic = check;
-            return toggle;
-        }
-
-        private static Image CreateImage(Transform parent, string name, Color color)
-        {
-            GameObject imageObject = new GameObject(name, typeof(RectTransform), typeof(Image));
-            imageObject.transform.SetParent(parent, false);
-            Image image = imageObject.GetComponent<Image>();
-            image.color = color;
-            return image;
-        }
-
-        private static TMP_Text CreateText(Transform parent, string value, Vector2 position, Vector2 size, float fontSize, FontStyles style)
-        {
-            GameObject textObject = new GameObject($"{value}Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            textObject.transform.SetParent(parent, false);
-            TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
-            text.text = value;
-            text.fontSize = fontSize;
-            text.fontStyle = style;
-            text.color = Color.white;
-            text.alignment = TextAlignmentOptions.Center;
-            text.textWrappingMode = TextWrappingModes.Normal;
-            RectTransform rect = text.rectTransform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            return text;
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
-        private static void SetRect(RectTransform rect, Vector2 position, Vector2 size)
-        {
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (FindAnyObjectByType<EventSystem>() != null)
+            var data=Manager!=null?Manager.ActiveLevel:null;
+            LevelObjective needed=data!=null?data.RequiredObjectives:LevelObjective.None;
+            LevelObjective done=Manager!=null?Manager.CompletedObjectives:LevelObjective.None;
+            float top=h*.5f;
+            InterfaceKit.Label(frame,"Goals title","Goal checklist",0,top-78,w-44,50,31,CampaignTheme.Paper,true);
+            int required=RouteNotation.Count(needed),cleared=RouteNotation.Count(needed&done);
+            string intro=required==0?AtlasText.T("No switches are required. Reach the marked goal tile.","Ek koşul yok. İşaretli çıkış karosuna ulaş."):cleared==required?AtlasText.T("All signals ready. Reach the marked goal.","Tüm koşullar tamam. İşaretli çıkışa ulaş."):AtlasText.T(cleared+" of "+required+" required signals ready",required+" koşuldan "+cleared+" tanesi tamam.");
+            InterfaceKit.Label(frame,"Progress",intro,0,top-123,w-44,52,17,CampaignTheme.Secondary,false,TextAlignmentOptions.Left,14);
+            float y=top-168;
+            foreach(var task in RouteNotation.Tasks)
             {
-                return;
+                if((needed&task)==0) continue;
+                bool ok=(done&task)!=0;
+                InterfaceKit.Label(frame,"Task "+task,(ok?"DONE":"OPEN"),-w*.5f+52,y,64,27,12,ok?Accent:CampaignTheme.Secondary,true);
+                InterfaceKit.Label(frame,"Action "+task,RouteNotation.Action(task),32,y,w-110,29,16,CampaignTheme.Paper,false,TextAlignmentOptions.Left,13);
+                y-=24;
             }
+            return InterfaceKit.Button(frame,"Back to route","Back to route notes",0,-top+34,w-44,44,Back,Accent,true,true);
+        }
 
-            GameObject eventSystem = new GameObject("EventSystem", typeof(EventSystem));
-#if ENABLE_INPUT_SYSTEM
-            eventSystem.AddComponent<InputSystemUIInputModule>();
-#else
-            eventSystem.AddComponent<StandaloneInputModule>();
-#endif
+        private Selectable DrawNotes(bool small,float w,float h)
+        {
+            LevelData data=Manager!=null?Manager.ActiveLevel:null;
+            if(data==null)data=CampaignAtlas.Level(stage);
+            var player=FindAnyObjectByType<PlayerCubeController>();
+            Vector2Int? position=null;
+            if(data!=null && player!=null)
+            {
+                position=player.CurrentCell;
+            }
+            int c=CampaignTheme.ChapterOf(stage);
+            InterfaceKit.Label(frame,"Route title",MainMenuController.StageTitle(stage,data),0,h*.5f-74,w-42,47,small?28:33,CampaignTheme.Paper,true,TextAlignmentOptions.Left,20);
+            float mapX=small?0:-181,mapY=small?99:13,mapW=small?w-44:342,mapH=small?130:204;
+            InterfaceKit.Box(frame,"Diagram well",mapX,mapY,mapW,mapH,CampaignTheme.Night);
+            var drawing=AtlasDiagram.Create(frame,AtlasDiagram.View.Route,mapX,mapY,mapW-18,mapH-14,c,data);
+            drawing.Set(AtlasDiagram.View.Route,c,data,position); drawing.CaptureFloorState(player);
+            InterfaceKit.Label(frame,"Map legend",AtlasText.T("Start: hollow square  /  Goal: diamond\nYou: filled square  /  X: missing  /  Bars: blocked","Başlangıç: boş kare  /  Çıkış: baklava\nKonum: dolu kare  /  X: boşluk  /  Çizgiler: kapalı"),mapX,mapY-mapH*.5f-20,mapW,42,12,CampaignTheme.Secondary,false,TextAlignmentOptions.Center,10.5f);
+            float tx=small?0:180, tw=small?w-44:330, y=small?-20:94;
+            string hint=TutorialOverlay.StageHint(stage,data);
+            if(data!=null && (data.RequiredObjectives & LevelObjective.Turntable)!=0 &&
+                hint.IndexOf(AtlasText.T("clockwise","saat yönünde"),System.StringComparison.OrdinalIgnoreCase)<0)
+                hint+=AtlasText.T(" Turntables rotate the four side faces clockwise; the bottom stays put."," Döner tabla dört yan yüzü saat yönünde çevirir; alt yüz değişmez.");
+            InterfaceKit.Label(frame,"Route tip label","ROUTE NOTES",tx,y,tw,24,12,Accent,true);
+            InterfaceKit.Label(frame,"Route hint",hint,tx,y-(small?51:57),tw,small?76:88,small?15:18,CampaignTheme.Paper,false,TextAlignmentOptions.Left,small?13:15);
+            var f=player!=null?player.FaceTracker:null;
+            if(player!=null && player.IsResolvingTurn)
+            {
+                float fy=small?-128:-42;
+                InterfaceKit.Label(frame,"Face forecast label",AtlasText.T("ROLL IN PROGRESS","HAMLE SÜRÜYOR"),tx,fy,tw,23,12,Accent,true);
+                InterfaceKit.Label(frame,"Face forecast",AtlasText.T("Resume to finish the roll. The next-face forecast is available once the cube lands.","Hamleyi tamamlamak için oyuna dön. Sonraki alt yüzleri küp durduğunda görebilirsin."),tx,fy-35,tw,51,15,CampaignTheme.Paper,false,TextAlignmentOptions.Left,12);
+            }
+            else if(f!=null)
+            {
+                string next=AtlasText.T("Up: ","Yukarı: ")+RouteNotation.Face(f.PreviewBottomFace(Vector2Int.up))+AtlasText.T("    Down: ","    Aşağı: ")+RouteNotation.Face(f.PreviewBottomFace(Vector2Int.down))
+                    +AtlasText.T("\nLeft: ","\nSol: ")+RouteNotation.Face(f.PreviewBottomFace(Vector2Int.left))+AtlasText.T("    Right: ","    Sağ: ")+RouteNotation.Face(f.PreviewBottomFace(Vector2Int.right));
+                float fy=small?-128:-42;
+                InterfaceKit.Label(frame,"Face forecast label","BOTTOM FACE AFTER ONE ROLL",tx,fy,tw,23,12,Accent,true);
+                InterfaceKit.Label(frame,"Face forecast",next,tx,fy-35,tw,51,15,CampaignTheme.Paper);
+            }
+            float dy=-h*.5f+34;
+            if(small)
+            {
+                float bw=(w-56)/3;
+                InterfaceKit.Button(frame,"Objectives",AtlasText.T("Checklist","Koşullar"),-bw-7,dy,bw,44,()=>{tab=Tab.Checklist;DrawModal();},Accent);
+                InterfaceKit.Button(frame,"Field key",AtlasText.T("Guide","Rehber"),0,dy,bw,44,()=>{guidePage=0;tab=Tab.Guide;DrawModal();},Accent);
+                return InterfaceKit.Button(frame,"Leave notes",notesFromPlay?AtlasText.T("Play","Oyuna dön"):AtlasText.T("Back","Geri"),bw+7,dy,bw,44,Back,Accent,true,true);
+            }
+            InterfaceKit.Button(frame,"Field key",AtlasText.T("Controls and tile key","Kontroller ve karo rehberi"),-181,dy,335,44,
+                ()=>{guidePage=0;tab=Tab.Guide;DrawModal();},Accent);
+            InterfaceKit.Button(frame,"Objectives","Goal checklist",97,dy,158,44,()=>{tab=Tab.Checklist;DrawModal();},Accent);
+            return InterfaceKit.Button(frame,"Leave notes",notesFromPlay?"Return to play":"Back to pause",263,dy,158,44,Back,Accent,true,true);
         }
     }
 }

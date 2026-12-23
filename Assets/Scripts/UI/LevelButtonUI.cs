@@ -4,6 +4,7 @@ using UnityEngine.UI;
 
 namespace CubeShift.UI
 {
+    /// <summary>One atlas card, with explicit state labels even without colour perception.</summary>
     public sealed class LevelButtonUI : MonoBehaviour
     {
         [SerializeField] private TMP_Text numberText;
@@ -12,100 +13,36 @@ namespace CubeShift.UI
         [SerializeField] private Image background;
         [SerializeField] private Button button;
         [SerializeField] private UIButtonAnimator animator;
-
         private int levelNumber;
-        private bool locked;
-        private string baseStatus;
-        private Color baseColor;
-        private readonly Color selectedColor = new(0.04f, 0.58f, 0.72f, 1f);
-
-        public int LevelNumber => levelNumber;
-        public bool Locked => locked;
-
-        public void Configure(int number, bool isLocked, bool completed, int stars, bool lastPlayed, float bestTime = 0f, int bestMoves = 0)
-        {
-            levelNumber = number;
-            locked = isLocked;
-            if (numberText != null)
-            {
-                numberText.text = number.ToString("00");
-            }
-
-            if (statusText != null)
-            {
-                baseStatus = isLocked ? "LOCKED" : lastPlayed ? "LAST" : completed ? "DONE" : "OPEN";
-                statusText.text = baseStatus;
-            }
-
-            if (starsText != null)
-            {
-                if (completed)
-                {
-                    string timeText = bestTime > 0f ? $"{bestTime:0}s" : "--";
-                    string movesText = bestMoves > 0 ? bestMoves.ToString() : "--";
-                    starsText.text = $"Rank {FormatRating(stars)}  {timeText}/{movesText}";
-                }
-                else
-                {
-                    starsText.text = "---";
-                }
-            }
-
-            if (button != null)
-            {
-                button.interactable = !isLocked;
-            }
-
-            Color normal = isLocked ? new Color(0.08f, 0.1f, 0.13f, 0.72f) : new Color(0.07f, 0.15f, 0.2f, 0.9f);
-            Color highlight = isLocked ? normal : new Color(0.1f, 0.33f, 0.42f, 0.95f);
-            baseColor = normal;
-            if (background != null)
-            {
-                background.color = normal;
-            }
-
-            if (animator != null)
-            {
-                animator.SetColors(normal, highlight, selectedColor);
-            }
-        }
-
-        public void SetSelected(bool selected)
-        {
-            if (statusText != null && !locked)
-            {
-                statusText.text = selected ? "SELECTED" : baseStatus;
-            }
-
-            if (background != null)
-            {
-                background.color = selected && !locked ? selectedColor : baseColor;
-            }
-
-            if (animator != null)
-            {
-                animator.SetSelectedVisual(selected && !locked);
-            }
-        }
-
+        private bool locked, cleared,legacy;
+        private string baseStatus, grade;
+        private Color normal, mark, accent;
+        public int LevelNumber=>levelNumber;
+        public bool Locked=>locked;
         public void Bind(Button targetButton, Image targetBackground, TMP_Text number, TMP_Text status, TMP_Text stars, UIButtonAnimator targetAnimator)
         {
-            button = targetButton;
-            background = targetBackground;
-            numberText = number;
-            statusText = status;
-            starsText = stars;
-            animator = targetAnimator;
+            button=targetButton; background=targetBackground; numberText=number; statusText=status; starsText=stars; animator=targetAnimator;
         }
-
-        private static string FormatRating(int stars)
+        public void Configure(int number,bool isLocked,bool completed,int stars,bool lastPlayed,float bestTime=0f,int bestMoves=0)
         {
-            return Mathf.Clamp(stars, 1, 3) switch
-            {
-                3 => "S",
-                2 => "A",
-                _ => "B"
-            };
+            levelNumber=number; locked=isLocked; cleared=completed; legacy=completed && stars<=0;grade=CampaignTheme.Rank(stars);
+            accent=CampaignTheme.AccentForChapter(CampaignTheme.ChapterOf(number));
+            normal=locked?new Color32(31,44,54,255):CampaignTheme.Panel;
+            mark=Color.Lerp(normal,accent,.32f);
+            baseStatus=locked?AtlasText.T("LOCKED","KİLİTLİ"):legacy?(statusText!=null && statusText.rectTransform.sizeDelta.x>=80 ? AtlasText.T("LEGACY CLEAR","ESKİ KAYIT") : AtlasText.T("LEGACY","ESKİ KAYIT")):completed?AtlasText.T("RANK ","DERECE ")+grade:lastPlayed?AtlasText.T("CURRENT","GÜNCEL"):AtlasText.T("OPEN","AÇIK");
+            if(numberText!=null) { numberText.text=number.ToString("00");numberText.color=locked?CampaignTheme.Secondary:CampaignTheme.Paper; }
+            if(statusText!=null) { statusText.text=baseStatus;statusText.color=locked?CampaignTheme.Secondary:accent; }
+            if(starsText!=null) starsText.text=legacy?AtlasText.T("Legacy clear","Eski rota"):completed?AtlasText.T("Rank ","Derece ")+grade:"";
+            if(button!=null) button.interactable=!locked;
+            if(background!=null) background.color=normal;
+            if(animator!=null) animator.SetColors(normal,Color.Lerp(normal,accent,.19f),mark);
+        }
+        public void SetSelected(bool selected)
+        {
+            if(locked) return;
+            if(statusText!=null) { statusText.text=selected && !legacy?(cleared?AtlasText.T("PLAY / ","OYNA / ")+grade:AtlasText.T("READY","HAZIR")):baseStatus; statusText.color=selected?CampaignTheme.Paper:accent; }
+            if(animator!=null) animator.SetSelectedVisual(selected);
+            else if(background!=null) background.color=selected?mark:normal;
         }
     }
 }

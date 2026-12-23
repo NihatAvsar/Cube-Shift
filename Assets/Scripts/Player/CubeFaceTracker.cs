@@ -44,6 +44,16 @@ namespace CubeShift.Player
         public CubeFace CurrentLeftFace => currentLeftFace;
         public CubeFace CurrentRightFace => currentRightFace;
 
+        /// <summary>The face that would touch the next cell; does not rotate the cube.</summary>
+        public CubeFace PreviewBottomFace(Vector2Int gridDirection)
+        {
+            if (!GridDirectionUtility.TryNormalize(gridDirection, out Vector2Int direction))
+                return currentBottomFace;
+            if (direction.x < 0) return currentLeftFace;
+            if (direction.x > 0) return currentRightFace;
+            return direction.y > 0 ? currentFrontFace : currentBackFace;
+        }
+
         public CubeFaceOrientation CaptureOrientation()
         {
             return new CubeFaceOrientation
@@ -65,6 +75,15 @@ namespace CubeShift.Player
             currentBackFace = orientation.Back;
             currentLeftFace = orientation.Left;
             currentRightFace = orientation.Right;
+        }
+
+        public void TurnClockwise()
+        {
+            CubeFace front = currentFrontFace, right = currentRightFace, back = currentBackFace;
+            currentFrontFace = currentLeftFace;
+            currentRightFace = front;
+            currentBackFace = right;
+            currentLeftFace = back;
         }
 
         public void Roll(Vector2Int gridDirection)

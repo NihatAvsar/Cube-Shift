@@ -13,285 +13,133 @@ MonoBehaviour:
   m_Name: Level_09
   m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
   levelName: Level_09
-  width: 28
-  height: 16
+  displayName: "Rivet Line"
+  displayNameTr: "Perçin Hattı"
+  playerHint: "The exit needs a cracked rivet first. It holds under the cube, drops when you leave, and returns after your next move."
+  playerHintTr: "Çıkış için önce çatlak karoya bas. Üzerinde durduğun sürece güvenli; ayrılınca çöker, bir sonraki hamlen bitince geri gelir."
+  parMoves: 8
+  width: 5
+  height: 3
   tileSize: 1
-  startPosition: {x: 2, y: 2}
-  requiredObjectives: 15
+  startPosition: {x: 0, y: 2}
+  requiredObjectives: 1
   tiles:
-  - coordinate: {x: 2, y: 2}
-    tileType: 2
-    linkId: 
+  - coordinate: {x: 0, y: 0}
+    tileType: 1
+    linkId: ""
     heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 0}
+    tileType: 4
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 2}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 2}
+    tileType: 1
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
   - coordinate: {x: 3, y: 2}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
   - coordinate: {x: 4, y: 2}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 5, y: 2}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 2}
-    tileType: 4
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 7, y: 2}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 8, y: 2}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 9, y: 2}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 9, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 23, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 24, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 25, y: 3}
-    tileType: 8
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 27, y: 3}
-    tileType: 9
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 9, y: 4}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 4}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 27, y: 4}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 9, y: 5}
-    tileType: 5
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 27, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 9, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 27, y: 6}
     tileType: 3
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 4, y: 7}
-    tileType: 12
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 5, y: 7}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 6, y: 7}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 7, y: 7}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 8, y: 7}
-    tileType: 10
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 9, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 4, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 16, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 17, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 18, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 19, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 20, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 21, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 4, y: 9}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 9}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 18, y: 9}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 4, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 10}
-    tileType: 7
-    linkId: Gate09
-    heightLevel: 1
-  - coordinate: {x: 18, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 4, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 18, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 4, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 18, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 4, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 5, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 7, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 8, y: 13}
-    tileType: 6
-    linkId: Gate09
-    heightLevel: 0
-  - coordinate: {x: 9, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 10, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 11, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 12, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 13, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 14, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  notes: "Spiral benzeri uzun rota; bat\u0131 ve merkezde iki ayr\u0131 t\u0131rman\u0131\u015F,
-    y\xFCksek geri d\xF6n\xFC\u015F koridoru ve do\u011Fu finali vard\u0131r.\n\nSpecial
-    tiles:\n- Start: (2, 2, h0)\n- Goal: (27, 6, h0)\n- RedBreakable: (6, 2, h0)\n-
-    BreakableExit: (9, 5, h1)\n- YellowButton: (8, 13, h0)\n- YellowDoor: (15, 10,
-    h1)\n- GreenJumpUp: (25, 3, h0)\n- JumpLanding: (27, 3, h0)\n- IceDownStart:
-    (8, 7, h1)\n- IceMiddle: (7, 7, h1)\n- IceMiddle: (6, 7, h1)\n- IceMiddle: (5,
-    7, h1)\n- IceLanding: (4, 7, h1)\n\nVerified solution inputs: 53"
-  verifiedSolution: Right, Right, Right, Right, Right, Right, Right, Up, Up, Up,
-    Up, Up, Left, Up, Up, Up, Up, Up, Up, Right, Right, Right, Right, Right, Right,
-    Right, Right, Right, Right, Right, Down, Down, Down, Down, Down, Right, Right,
-    Right, Right, Right, Right, Right, Down, Down, Down, Down, Down, Right, Right,
-    Right, Up, Up, Up
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "The straight unbroken road reaches a sleeping exit. The riveted return loop introduces the objective checklist before the checkpoint."
+  verifiedSolution: "Down, Down, Right, Right, Up, Up, Right, Right"

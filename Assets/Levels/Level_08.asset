@@ -13,235 +13,142 @@ MonoBehaviour:
   m_Name: Level_08
   m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
   levelName: Level_08
-  width: 26
-  height: 15
+  displayName: "Homeward Signal"
+  displayNameTr: "Dönüş Sinyali"
+  playerHint: "The switch is away from the exit. Use the loop around it to line up blue before returning to the gate."
+  playerHintTr: "Düğme çıkıştan uzakta. Kapıya dönmeden önce düğmenin yanındaki küçük döngüde dolaşıp maviyi alta getir."
+  parMoves: 12
+  width: 4
+  height: 5
   tileSize: 1
-  startPosition: {x: 1, y: 7}
-  requiredObjectives: 15
+  startPosition: {x: 0, y: 2}
+  requiredObjectives: 2
   tiles:
-  - coordinate: {x: 16, y: 2}
+  - coordinate: {x: 1, y: 0}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 3, y: 3}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 0}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 16, y: 3}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 0}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 3, y: 4}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 16, y: 4}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 1}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 3, y: 5}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 1}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 13, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 14, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 15, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 16, y: 5}
-    tileType: 6
-    linkId: Gate08
-    heightLevel: 0
-  - coordinate: {x: 17, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 18, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 19, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 3, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 13, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 1, y: 7}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 2}
     tileType: 2
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 2, y: 7}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 2}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 3, y: 7}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 2}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 4, y: 7}
-    tileType: 4
-    linkId: 
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 2}
+    tileType: 6
+    linkId: "beacon"
     heightLevel: 0
-  - coordinate: {x: 5, y: 7}
+    requiredFace: 2
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 3}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 6, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 13, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 6, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 13, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 8}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 4}
     tileType: 7
-    linkId: Gate08
-    heightLevel: 1
-  - coordinate: {x: 6, y: 9}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 9, y: 9}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 13, y: 9}
-    tileType: 1
-    linkId: 
+    linkId: "beacon"
     heightLevel: 0
-  - coordinate: {x: 20, y: 9}
+    requiredFace: 2
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 4}
     tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 6, y: 10}
-    tileType: 5
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 9, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 13, y: 10}
-    tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 20, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 21, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 22, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 23, y: 10}
-    tileType: 8
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 25, y: 10}
-    tileType: 9
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 9, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 13, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 25, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 7, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 8, y: 12}
-    tileType: 10
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 9, y: 12}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 10, y: 12}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 11, y: 12}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 12, y: 12}
-    tileType: 11
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 13, y: 12}
-    tileType: 12
-    linkId: 
-    heightLevel: 1
-  - coordinate: {x: 25, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 25, y: 13}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 4}
     tileType: 3
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  notes: "B\xFCy\xFCk C-kancas\u0131; kuzey y\xFCksek ice hatt\u0131, g\xFCney buton
-    \xE7\u0131kmaz\u0131 ve do\u011Fu kap\u0131 kulesi bulunur.\n\nSpecial tiles:\n-
-    Start: (1, 7, h0)\n- Goal: (25, 13, h0)\n- RedBreakable: (4, 7, h0)\n- BreakableExit:
-    (6, 10, h1)\n- YellowButton: (16, 5, h0)\n- YellowDoor: (20, 8, h1)\n- GreenJumpUp:
-    (23, 10, h1)\n- JumpLanding: (25, 10, h0)\n- IceDownStart: (8, 12, h1)\n- IceMiddle:
-    (9, 12, h1)\n- IceMiddle: (10, 12, h1)\n- IceMiddle: (11, 12, h1)\n- IceMiddle:
-    (12, 12, h1)\n- IceLanding: (13, 12, h1)\n\nVerified solution inputs: 37"
-  verifiedSolution: Right, Right, Right, Right, Right, Up, Up, Up, Up, Up, Right,
-    Right, Down, Down, Down, Down, Down, Down, Down, Right, Right, Right, Right,
-    Right, Right, Right, Up, Up, Up, Up, Up, Right, Right, Right, Up, Up, Up
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "The player is briefly shown the locked exit, then travels away from it to unlock the return."
+  verifiedSolution: "Down, Right, Up, Right, Right, Left, Left, Left, Up, Up, Right, Right"

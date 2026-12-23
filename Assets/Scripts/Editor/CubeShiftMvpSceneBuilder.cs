@@ -62,7 +62,7 @@ namespace CubeShift.EditorTools
             CreateUi(levelManager);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            AddSceneToBuildSettings(ScenePath);
+            // Sandbox scenes are playable in-editor; do not change the release build list.
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 

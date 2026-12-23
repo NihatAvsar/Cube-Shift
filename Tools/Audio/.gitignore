@@ -1,0 +1,4 @@
+!Tests/SoundChecks.csproj
+Tests/bin/
+Tests/obj/
+__pycache__/

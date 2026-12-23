@@ -1,3 +1,4 @@
+using CubeShift.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,6 +33,7 @@ namespace CubeShift.UI
 
         private void Update()
         {
+            if (PresentationSettings.ReducedEffects) return;
             float time = Time.unscaledTime;
             for (int i = 0; i < startPositions.Length; i++)
             {

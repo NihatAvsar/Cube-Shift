@@ -1,134 +1,65 @@
-using System.Collections;
-using CubeShift.Player;
 using CubeShift.Core;
 using CubeShift.LevelDesign;
+using CubeShift.Player;
 using UnityEngine;
 using UnityEngine.Events;
 
 namespace CubeShift.Tiles
 {
     /// <summary>
-    /// Reacts to the red face by blinking temporarily, then restores itself.
+    /// Safe to think while standing on a crack. Leave it on turn T and it is missing for the
+    /// rest of T and all of T+1, then solid for T+2. Ice/jump substeps do not age the floor.
     /// </summary>
-    public sealed class BreakableTile : TileBase
+    public sealed class BreakableTile : ReversibleTile
     {
-        [Header("Break Rules")]
+        private const int Solid = 0, Cracked = 1, Absent = 2, JustCollapsed = 3;
         [SerializeField] private bool breakWhenRedFaceLands = true;
         [SerializeField] private bool requireRedBottomFace;
-        [SerializeField, Min(0f)] private float safeExitDuration = 1f;
-        [SerializeField, Min(0.1f)] private float blinkDuration = 3f;
-        [SerializeField, Min(0.05f)] private float blinkInterval = 0.2f;
-
-        [Header("Events")]
+        [SerializeField] private Color crackedColor = new Color(1f, 0.46f, 0.18f);
         [SerializeField] private UnityEvent onBroken;
+        private int state;
 
-        private bool isBroken;
-        private Renderer[] tileRenderers;
-
-        public bool IsBroken => isBroken;
+        public bool IsBroken => state != Solid;
+        public bool IsCracked => state == Cracked;
+        public int RemainingAbsentTurns => state == JustCollapsed ? 2 : state == Absent ? 1 : 0;
+        public override bool ProvidesFloor => state == Solid || state == Cracked;
         public override TileEffectType EffectType => TileEffectType.Breakable;
+        public override int CaptureTurnState() => state;
 
-        private void Awake()
+        public override void RestoreTurnState(int saved)
         {
-            tileRenderers = GetComponentsInChildren<Renderer>();
+            state = Mathf.Clamp(saved, Solid, JustCollapsed);
+            SetSurfacePresent(ProvidesFloor);
+            if (IsCracked) TintSurface(crackedColor);
+            else RestoreSurfaceTint();
         }
 
         protected override void HandlePlayerLanded(PlayerCubeController player)
         {
-            if (!breakWhenRedFaceLands || isBroken)
-            {
-                return;
-            }
-
-            if (CanBreak(player))
-            {
-                Break();
-            }
+            if (breakWhenRedFaceLands && CanBreak(player)) Break();
         }
 
-        public bool CanBreak(PlayerCubeController player)
-        {
-            if (player == null)
-            {
-                return false;
-            }
-
-            return !requireRedBottomFace || player.BottomFace == CubeFace.Red;
-        }
+        public bool CanBreak(PlayerCubeController player) =>
+            player != null && (!requireRedBottomFace || player.BottomFace == CubeFace.Red);
 
         public void Break()
         {
-            if (isBroken)
-            {
-                return;
-            }
-
-            isBroken = true;
-            JuiceEffectsManager.Instance.SpawnTileBreakParticles(transform.position);
+            if (state != Solid) return;
+            RestoreTurnState(Cracked);
+            GameplayFeedback.Fracture(transform.position);
             LevelManager.Instance?.RegisterObjective(LevelObjective.RedBreakable);
             onBroken?.Invoke();
-            StartCoroutine(BlinkAndRestoreRoutine());
         }
 
-        private IEnumerator BlinkAndRestoreRoutine()
+        public override void OnPlayerLeft(PlayerCubeController player)
         {
-            if (safeExitDuration > 0f)
-            {
-                yield return new WaitForSeconds(safeExitDuration);
-            }
-
-            PlayerCubeController player = FindAnyObjectByType<PlayerCubeController>();
-            bool playerWasStandingOnTile = player != null && player.IsStandingOn(this);
-
-            SetCollidersEnabled(false);
-
-            if (playerWasStandingOnTile)
-            {
-                player.RecheckStandingTile();
-            }
-
-            float elapsed = 0f;
-            bool renderersVisible = true;
-
-            while (elapsed < blinkDuration)
-            {
-                renderersVisible = !renderersVisible;
-                SetRenderersEnabled(renderersVisible);
-                yield return new WaitForSeconds(blinkInterval);
-                elapsed += blinkInterval;
-            }
-
-            SetRenderersEnabled(true);
-            SetCollidersEnabled(true);
-            isBroken = false;
+            if (state == Cracked) RestoreTurnState(JustCollapsed);
         }
 
-        private void SetRenderersEnabled(bool enabled)
+        public override void OnPlayerTurnCompleted()
         {
-            if (tileRenderers == null || tileRenderers.Length == 0)
-            {
-                tileRenderers = GetComponentsInChildren<Renderer>();
-            }
-
-            foreach (Renderer tileRenderer in tileRenderers)
-            {
-                if (tileRenderer != null)
-                {
-                    tileRenderer.enabled = enabled;
-                }
-            }
-        }
-
-        private void SetCollidersEnabled(bool enabled)
-        {
-            Collider[] colliders = GetComponentsInChildren<Collider>();
-            foreach (Collider tileCollider in colliders)
-            {
-                if (tileCollider != null)
-                {
-                    tileCollider.enabled = enabled;
-                }
-            }
+            if (state == JustCollapsed) state = Absent;
+            else if (state == Absent) RestoreTurnState(Solid);
         }
     }
 }

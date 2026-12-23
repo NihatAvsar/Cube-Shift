@@ -1,10 +1,13 @@
+using CubeShift.Core;
+using CubeShift.LevelDesign;
 using CubeShift.Player;
 using UnityEngine;
 
 namespace CubeShift.Tiles
 {
+    /// <summary>Closed bridges block entry. A visual deck can shrink; the floor sensor never does.</summary>
     [DisallowMultipleComponent]
-    public sealed class ToggleBridgeTile : TileBase
+    public sealed class ToggleBridgeTile : ReversibleTile
     {
         [SerializeField] private string linkId;
         [SerializeField] private bool startsActive = true;
@@ -12,89 +15,74 @@ namespace CubeShift.Tiles
         [SerializeField] private GameObject visual;
         [SerializeField] private Collider tileCollider;
         [SerializeField, Range(0f, 1f)] private float inactiveVisualScale = 0.2f;
-
-        private Renderer[] renderers;
-        private Vector3 visualOpenScale = Vector3.one;
+        private bool initialized;
+        private Transform deck;
+        private Vector3 openScale;
 
         public string LinkId => linkId;
         public bool IsActive => isActive;
-        public override TileEffectType EffectType => TileEffectType.None;
+        public Transform SymbolParent => deck != null ? deck : transform;
+        public override int CaptureTurnState() => isActive ? 1 : 0;
+        public override void RestoreTurnState(int state) { SetActiveState(state != 0); }
 
-        private void Awake()
-        {
-            CacheReferences();
-            SetActiveState(startsActive);
-        }
+        private void Awake() { SetActiveState(startsActive); }
 
-        public override bool CanPlayerEnter(PlayerCubeController player)
+        public override bool CanPlayerEnter(PlayerCubeController player) => base.CanPlayerEnter(player) && isActive;
+
+        protected override void HandlePlayerLanded(PlayerCubeController player)
         {
-            return base.CanPlayerEnter(player) && isActive;
+            if (isActive) LevelManager.Instance?.RegisterObjective(LevelObjective.ToggleBridge);
         }
 
         public void Configure(string newLinkId, bool newStartsActive)
         {
             linkId = newLinkId;
             startsActive = newStartsActive;
-            CacheReferences();
             SetActiveState(startsActive);
         }
 
-        public void ActivateBridge()
-        {
-            SetActiveState(true);
-        }
-
-        public void DeactivateBridge()
-        {
-            SetActiveState(false);
-        }
-
-        public void ToggleBridge()
-        {
-            SetActiveState(!isActive);
-        }
+        public void ActivateBridge() { SetActiveState(true); }
+        public void DeactivateBridge() { SetActiveState(false); }
+        public void ToggleBridge() { SetActiveState(!isActive); }
 
         public void SetActiveState(bool state)
         {
+            if (!initialized) InitializeVisual();
             isActive = state;
-            SetWalkable(state);
-
-            if (visual != null)
-            {
-                visual.SetActive(true);
-                visual.transform.localScale = state ? visualOpenScale : visualOpenScale * inactiveVisualScale;
-                return;
-            }
-
-            if (renderers == null || renderers.Length == 0)
-            {
-                renderers = GetComponentsInChildren<Renderer>();
-            }
-
-            foreach (Renderer tileRenderer in renderers)
-            {
-                if (tileRenderer != null)
-                {
-                    tileRenderer.enabled = true;
-                }
-            }
+            if (deck != null)
+                deck.localScale = state ? openScale : openScale * Mathf.Clamp(inactiveVisualScale, 0.12f, 0.7f);
+            else if (state) RestoreSurfaceTint();
+            else TintSurface(new Color(0.13f, 0.18f, 0.23f));
         }
 
-        private void CacheReferences()
+        private void InitializeVisual()
         {
-            if (visual == null)
+            initialized = true;
+            if (tileCollider == null) tileCollider = GetComponentInChildren<Collider>(true);
+            if (visual != null && visual != gameObject &&
+                (tileCollider == null || !tileCollider.transform.IsChildOf(visual.transform)))
+                deck = visual.transform;
+
+            // Shipped prefabs share one transform for mesh and BoxCollider. Mirror just the
+            // rendered mesh once rather than rescaling that transform (or its collider).
+            if (deck == null && Application.isPlaying)
             {
-                visual = gameObject;
+                MeshFilter sourceFilter = GetComponent<MeshFilter>();
+                MeshRenderer sourceRenderer = GetComponent<MeshRenderer>();
+                if (sourceFilter != null && sourceRenderer != null)
+                {
+                    GameObject surface = new GameObject("BridgeDeck", typeof(MeshFilter), typeof(MeshRenderer));
+                    deck = surface.transform;
+                    deck.SetParent(transform, false);
+                    surface.GetComponent<MeshFilter>().sharedMesh = sourceFilter.sharedMesh;
+                    MeshRenderer renderer = surface.GetComponent<MeshRenderer>();
+                    renderer.sharedMaterials = sourceRenderer.sharedMaterials;
+                    renderer.shadowCastingMode = sourceRenderer.shadowCastingMode;
+                    renderer.receiveShadows = sourceRenderer.receiveShadows;
+                    sourceRenderer.enabled = false;
+                }
             }
-
-            visualOpenScale = visual.transform.localScale;
-
-            if (tileCollider == null)
-            {
-                tileCollider = GetComponentInChildren<Collider>();
-            }
-
-            renderers = GetComponentsInChildren<Renderer>();
+            if (deck != null) openScale = deck.localScale;
         }
     }
 }

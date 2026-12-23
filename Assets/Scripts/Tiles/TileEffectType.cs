@@ -8,6 +8,7 @@ namespace CubeShift.Tiles
         Button,
         Door,
         Ice,
-        Jump
+        Jump,
+        Turntable
     }
 }

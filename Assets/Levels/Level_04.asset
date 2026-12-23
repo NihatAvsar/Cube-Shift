@@ -13,260 +13,97 @@ MonoBehaviour:
   m_Name: Level_04
   m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
   levelName: Level_04
-  width: 26
-  height: 16
+  displayName: "Quarter Loop"
+  displayNameTr: "Çeyrek Tur"
+  playerHint: "A trip around a four-tile square brings you back to the same spot with a different face down."
+  playerHintTr: "Dört karoluk bir karenin çevresini dolaş. Başladığın yere döndüğünde başka bir yüz altta olacak."
+  parMoves: 10
+  width: 5
+  height: 3
   tileSize: 1
-  startPosition: {x: 24, y: 3}
-  requiredObjectives: 15
+  startPosition: {x: 0, y: 0}
+  requiredObjectives: 2
   tiles:
-  - coordinate: {x: 18, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 19, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 21, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 22, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 23, y: 3}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 24, y: 3}
+  - coordinate: {x: 0, y: 0}
     tileType: 2
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 18, y: 4}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 0}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 21, y: 4}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 0}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 13, y: 5}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 0, y: 1}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 14, y: 5}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 1}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 15, y: 5}
-    tileType: 7
-    linkId: Gate03
-    heightLevel: 0
-  - coordinate: {x: 16, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 17, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 18, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 21, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 22, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 23, y: 5}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 13, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 16, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 21, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 23, y: 6}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 13, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 16, y: 7}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 1}
     tileType: 6
-    linkId: Gate03
+    linkId: "chalk"
     heightLevel: 0
-  - coordinate: {x: 17, y: 7}
+    requiredFace: 1
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 2}
+    tileType: 7
+    linkId: "chalk"
+    heightLevel: 0
+    requiredFace: 1
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 2}
     tileType: 1
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  - coordinate: {x: 18, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 19, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 21, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 23, y: 7}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 13, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 16, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 19, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 20, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 21, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 22, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 23, y: 8}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 9}
-    tileType: 12
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 7, y: 9}
-    tileType: 11
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 8, y: 9}
-    tileType: 11
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 9, y: 9}
-    tileType: 11
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 10, y: 9}
-    tileType: 11
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 11, y: 9}
-    tileType: 11
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 12, y: 9}
-    tileType: 10
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 13, y: 9}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 10, y: 10}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 11}
-    tileType: 4
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 8, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 9, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 10, y: 11}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 2, y: 12}
-    tileType: 9
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 4, y: 12}
-    tileType: 8
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 5, y: 12}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 6, y: 12}
-    tileType: 5
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 2, y: 13}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 2, y: 14}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 3, y: 14}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 4, y: 14}
-    tileType: 1
-    linkId: 
-    heightLevel: 0
-  - coordinate: {x: 5, y: 14}
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 2}
     tileType: 3
-    linkId: 
+    linkId: ""
     heightLevel: 0
-  notes: "26x16 zor final remix. Level 3 yap\u0131s\u0131n\u0131n yatay aynas\u0131d\u0131r;
-    yakla\u015F\u0131m y\xF6nleri ve k\xFCp rotas\u0131 tersine \xE7evrilmi\u015Ftir.\n\nSpecial
-    tiles:\n- Start: (24, 3, h0)\n- Goal: (5, 14, h0)\n- RedBreakable: (6, 11, h0)\n-
-    BreakableExit: (6, 12, h0)\n- YellowButton: (16, 7, h0)\n- YellowDoor: (15, 5,
-    h0)\n- GreenJumpUp: (4, 12, h0)\n- JumpLanding: (2, 12, h0)\n- IceDownStart:
-    (12, 9, h0)\n- IceMiddle: (11, 9, h0)\n- IceMiddle: (10, 9, h0)\n- IceMiddle:
-    (9, 9, h0)\n- IceMiddle: (8, 9, h0)\n- IceMiddle: (7, 9, h0)\n- IceLanding: (6,
-    9, h0)\n\nVerified solution inputs: 32"
-  verifiedSolution: Left, Left, Left, Up, Up, Up, Up, Left, Left, Left, Left, Left,
-    Down, Down, Left, Left, Left, Up, Up, Up, Up, Left, Up, Up, Up, Left, Left, Up,
-    Up, Right, Right, Right
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "Going straight to the white contact cannot work. Return to it after an orientation-changing loop."
+  verifiedSolution: "Up, Right, Right, Down, Left, Up, Right, Up, Right, Right"

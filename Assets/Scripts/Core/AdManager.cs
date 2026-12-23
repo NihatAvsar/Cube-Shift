@@ -1,14 +1,15 @@
 using System;
 using UnityEngine;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.SceneManagement;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Common;
+#endif
 
 namespace CubeShift.Core
 {
-    /// <summary>
-    /// Manages Google Mobile Ads (AdMob) initialization, loading, and showing of Interstitial ads.
-    /// Uses DontDestroyOnLoad to persist across levels.
-    /// </summary>
+    /// <summary>Optional Android interstitial, prepared only for a fresh chapter-ending
+    /// stage and shown only if ready at that exact successful campaign boundary.</summary>
     public sealed class AdManager : MonoBehaviour
     {
         private static AdManager instance;
@@ -18,176 +19,236 @@ namespace CubeShift.Core
             {
                 if (instance == null)
                 {
-                    // Look for existing instance in the scene
                     instance = FindAnyObjectByType<AdManager>();
-                    if (instance == null)
-                    {
-                        GameObject go = new GameObject("AdManager");
-                        instance = go.AddComponent<AdManager>();
-                    }
+                    if (instance == null) instance = new GameObject("AdManager").AddComponent<AdManager>();
                 }
                 return instance;
             }
         }
 
-        [Header("Ad Unit IDs (Test IDs by default)")]
-        [Tooltip("Test ID: ca-app-pub-3940256099942544/1033173712")]
+        // Preserve the owner's existing production configuration. No live SDK calls are compiled
+        // into the editor (including Android-target editor previews), desktop or other platforms.
+        [Header("Ad Unit")]
+        [Tooltip("Existing Android interstitial unit. Use a registered test device for ad QA.")]
         [SerializeField] private string androidInterstitialUnitId = "ca-app-pub-7705121801777574/7942640596";
-        
+
         [Header("Settings")]
-        [SerializeField, Tooltip("Show an ad every N level completions")]
+        [SerializeField, Tooltip("Compatibility: positive enables chapter breaks only; zero or less disables ads.")]
         private int showAdEveryNLevels = 2;
 
-        private InterstitialAd interstitialAd;
-        private int completedLevelsCount = 0;
-        private bool isInitialized = false;
+        private bool Configured => showAdEveryNLevels > 0 && !string.IsNullOrWhiteSpace(androidInterstitialUnitId);
 
         private void Awake()
         {
-            if (instance != null && instance != this)
+            if (instance != null && instance != this) { Destroy(gameObject); return; }
+            instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
+        /// <summary>Call on entry to a stage, not on menu startup or from any SDK callback.</summary>
+        public static void PrepareChapterBreak(int number, bool alreadyCompleted)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (ChapterBreakAdPolicy.Eligible(number,alreadyCompleted) && NetworkAllowed())
+                Instance.Prepare(number,alreadyCompleted);
+#endif
+        }
+
+        /// <summary>Call after recording the successful result. A missing candidate is skipped,
+        /// and may not create the SDK, initiate a request or cause a delayed impression.</summary>
+        public static void NotifyChapterClear(int number, bool alreadyCompleted)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (instance != null) instance.Clear(number,alreadyCompleted);
+#endif
+        }
+
+        // Preserve original component method names for historic serialized event bindings.
+        // They intentionally cannot show or preload without the new explicit campaign boundary.
+        [Obsolete("Use PrepareChapterBreak at an eligible stage entry.")]
+        public void LoadInterstitialAd() { }
+        [Obsolete("Use NotifyChapterClear with the actual campaign stage and prior completion.")]
+        public void ShowInterstitialAdWithInterval() { }
+        [Obsolete("Direct interstitial showing is disabled; use an eligible chapter clear.")]
+        public void ShowInterstitialAd() { }
+
+        private void OnDestroy()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            CancelOpportunity();
+            ReleasePresentation();
+#endif
+            if (instance == this) instance = null;
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private readonly ChapterBreakAdPolicy policy = new ChapterBreakAdPolicy();
+        private InterstitialAd prepared;
+        private InterstitialAd presenting;
+        private bool initializationStarted, initialized, suspended;
+
+        private static bool NetworkAllowed() =>
+            Application.isPlaying && !Application.isBatchMode && Application.isFocused && Time.timeScale > 0f &&
+            Application.internetReachability != NetworkReachability.NotReachable;
+
+        private bool Allowed => instance == this && isActiveAndEnabled && Configured && !suspended && NetworkAllowed();
+
+        private void OnEnable() { if (instance == this) SceneManager.sceneLoaded += OnSceneLoaded; }
+        private void OnDisable()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            CancelOpportunity();
+        }
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode == LoadSceneMode.Single) CancelOpportunity();
+        }
+
+        private void OnApplicationFocus(bool focused) { if (!focused) ForfeitOpportunity(); }
+        private void OnApplicationPause(bool paused)
+        {
+            suspended = paused;
+            if (paused) ForfeitOpportunity();
+        }
+
+        private void Update()
+        {
+            // The game pause/notes/settings overlay sets timeScale=0. Like app interruption
+            // and connectivity loss, it forfeits (not queues) an outstanding chapter ad.
+            if (policy.HasOpportunity && !Allowed) ForfeitOpportunity();
+        }
+
+        private void Prepare(int number, bool alreadyCompleted)
+        {
+            long previousTicket = policy.CurrentTicket;
+            bool waiting = policy.BeginStage(number,alreadyCompleted,Allowed && presenting == null);
+            if (previousTicket != policy.CurrentTicket) DropPrepared();
+            if (!waiting) return;
+            if (initialized) { BeginLoad(); return; }
+            if (initializationStarted) return;
+            initializationStarted = true;
+            try
             {
-                Destroy(gameObject);
+                MobileAds.Initialize(status => MobileAdsEventExecutor.ExecuteInUpdate(() =>
+                {
+                    if (this == null || instance != this) return;
+                    initialized = status != null;
+                    if (initialized) BeginLoad(); // only the current still-live stage may load
+                    else
+                    {
+                        initializationStarted = false;
+                        policy.TryBeginLoad(policy.CurrentTicket,false); // spend this candidate; retry only in a new one
+                    }
+                }));
+            }
+            catch (Exception error)
+            {
+                initializationStarted = false;
+                policy.TryBeginLoad(policy.CurrentTicket,false);
+                Debug.LogWarning("[Cube Shift] Optional ad initialization skipped: " + error.GetType().Name,this);
+            }
+        }
+
+        private void BeginLoad()
+        {
+            long ticket = policy.CurrentTicket;
+            if (!policy.TryBeginLoad(ticket,Allowed && presenting == null)) return;
+            try
+            {
+                InterstitialAd.Load(androidInterstitialUnitId,new AdRequest(),(ad,error) =>
+                    MobileAdsEventExecutor.ExecuteInUpdate(() =>
+                    {
+                        if (this == null || instance != this)
+                        {
+                            DestroyAd(ad);
+                            return;
+                        }
+                        bool loaded = error == null && ad != null;
+                        if (policy.FinishLoad(ticket,loaded,Allowed && presenting == null))
+                        {
+                            DropPrepared();
+                            prepared = ad;
+                        }
+                        else DestroyAd(ad); // obsolete, failed or no longer eligible
+                    }));
+            }
+            catch (Exception error)
+            {
+                policy.FinishLoad(ticket,false,false);
+                Debug.LogWarning("[Cube Shift] Optional ad load skipped: " + error.GetType().Name,this);
+            }
+        }
+
+        private void Clear(int number, bool alreadyCompleted)
+        {
+            bool ready = false, allowed = Allowed && presenting == null;
+            if (allowed && ChapterBreakAdPolicy.Eligible(number,alreadyCompleted) && policy.IsReady(number) && prepared != null)
+            {
+                try { ready = prepared.CanShowAd(); }
+                catch (Exception) { ready = false; }
+            }
+            bool matching = policy.Matches(number);
+            bool show = policy.OnClear(number,alreadyCompleted,allowed,ready);
+            if (!show)
+            {
+                // A stale clear from a different scene must not discard the current candidate.
+                if (matching) DropPrepared();
                 return;
             }
 
-            instance = this;
-            DontDestroyOnLoad(gameObject);
-
-            InitializeAdMob();
+            // Ownership moves before calling SDK Show; callbacks/duplicate clears cannot reuse it.
+            presenting = prepared;
+            prepared = null;
+            InterstitialAd ad = presenting;
+            try
+            {
+                ad.OnAdFullScreenContentClosed += () => QueueRelease(ad);
+                ad.OnAdFullScreenContentFailed += _ => QueueRelease(ad);
+                ad.Show();
+            }
+            catch (Exception error)
+            {
+                ReleasePresentation();
+                Debug.LogWarning("[Cube Shift] Optional ad playback skipped: " + error.GetType().Name,this);
+            }
         }
 
-        private void InitializeAdMob()
+        private void QueueRelease(InterstitialAd ad)
         {
-            Debug.Log("[AdManager] Initializing Google Mobile Ads SDK...");
-            
-            MobileAds.Initialize((InitializationStatus initStatus) =>
+            MobileAdsEventExecutor.ExecuteInUpdate(() =>
             {
-                Debug.Log("[AdManager] Google Mobile Ads SDK Initialized.");
-                isInitialized = true;
-                
-                MobileAdsEventExecutor.ExecuteInUpdate(() =>
-                {
-                    LoadInterstitialAd();
-                });
+                if (this != null && presenting == ad) ReleasePresentation();
             });
         }
 
-        /// <summary>
-        /// Loads a new Interstitial Ad.
-        /// </summary>
-        public void LoadInterstitialAd()
+        private void ForfeitOpportunity()
         {
-            if (!isInitialized)
-            {
-                Debug.LogWarning("[AdManager] Cannot load ad: SDK is not initialized yet.");
-                return;
-            }
-
-            if (interstitialAd != null)
-            {
-                interstitialAd.Destroy();
-                interstitialAd = null;
-            }
-
-            Debug.Log("[AdManager] Loading Interstitial Ad...");
-
-            string adUnitId = androidInterstitialUnitId;
-#if UNITY_EDITOR
-            // Safely use test unit ID in editor to prevent account suspension
-            adUnitId = "ca-app-pub-3940256099942544/1033173712";
+            policy.Forfeit();
+            DropPrepared();
+        }
+        private void CancelOpportunity()
+        {
+            policy.Cancel();
+            DropPrepared();
+        }
+        private void DropPrepared()
+        {
+            InterstitialAd ad = prepared;
+            prepared = null;
+            DestroyAd(ad);
+        }
+        private void ReleasePresentation()
+        {
+            InterstitialAd ad = presenting;
+            presenting = null;
+            DestroyAd(ad);
+        }
+        private static void DestroyAd(InterstitialAd ad)
+        {
+            if (ad == null) return;
+            try { ad.Destroy(); }
+            catch (Exception) { /* Optional ad cleanup must not block a campaign. */ }
+        }
 #endif
-
-            AdRequest adRequest = new AdRequest();
-
-            InterstitialAd.Load(adUnitId, adRequest,
-                (InterstitialAd ad, LoadAdError error) =>
-                {
-                    if (error != null || ad == null)
-                    {
-                        Debug.LogError($"[AdManager] Interstitial ad failed to load ({adUnitId}): {error}");
-                        return;
-                    }
-
-                    Debug.Log($"[AdManager] Interstitial ad loaded successfully.");
-                    interstitialAd = ad;
-                    RegisterAdEvents(interstitialAd);
-                });
-        }
-
-        /// <summary>
-        /// Shows the interstitial ad if it is loaded and frequency requirement is met.
-        /// </summary>
-        public void ShowInterstitialAdWithInterval()
-        {
-            completedLevelsCount++;
-            Debug.Log($"[AdManager] Level completed. Total completions: {completedLevelsCount}. Frequency target: {showAdEveryNLevels}");
-
-            if (completedLevelsCount % showAdEveryNLevels == 0)
-            {
-                ShowInterstitialAd();
-            }
-            else
-            {
-                Debug.Log("[AdManager] Interval not reached. Not showing ad for this level.");
-            }
-        }
-
-        /// <summary>
-        /// Directly shows the interstitial ad if ready.
-        /// </summary>
-        public void ShowInterstitialAd()
-        {
-            if (interstitialAd != null && interstitialAd.CanShowAd())
-            {
-                Debug.Log("[AdManager] Showing Interstitial Ad.");
-                interstitialAd.Show();
-            }
-            else
-            {
-                Debug.LogWarning("[AdManager] Interstitial ad is not ready. Attempting to load one now.");
-                LoadInterstitialAd();
-            }
-        }
-
-        private void RegisterAdEvents(InterstitialAd ad)
-        {
-            ad.OnAdPaid += (AdValue adValue) =>
-            {
-                Debug.Log($"[AdManager] Interstitial ad paid {adValue.Value} {adValue.CurrencyCode}.");
-            };
-
-            ad.OnAdImpressionRecorded += () =>
-            {
-                Debug.Log("[AdManager] Interstitial ad recorded an impression.");
-            };
-
-            ad.OnAdClicked += () =>
-            {
-                Debug.Log("[AdManager] Interstitial ad was clicked.");
-            };
-
-            ad.OnAdFullScreenContentOpened += () =>
-            {
-                Debug.Log("[AdManager] Interstitial ad full screen content opened.");
-            };
-
-            ad.OnAdFullScreenContentClosed += () =>
-            {
-                Debug.Log("[AdManager] Interstitial ad full screen content closed. Preloading next ad.");
-                MobileAdsEventExecutor.ExecuteInUpdate(() =>
-                {
-                    LoadInterstitialAd();
-                });
-            };
-
-            ad.OnAdFullScreenContentFailed += (AdError error) =>
-            {
-                Debug.LogError($"[AdManager] Interstitial ad failed to open full screen content: {error}");
-                MobileAdsEventExecutor.ExecuteInUpdate(() =>
-                {
-                    LoadInterstitialAd();
-                });
-            };
-        }
     }
 }

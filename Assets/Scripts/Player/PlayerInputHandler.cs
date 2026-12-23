@@ -1,16 +1,15 @@
+using System.Collections.Generic;
 using CubeShift.Core;
 using UnityEngine;
-
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
 
 namespace CubeShift.Player
 {
-    /// <summary>
-    /// Reads keyboard and swipe input, then forwards a single grid direction to PlayerCubeController.
-    /// The controller owns the input lock, so this class stays focused on translating input only.
-    /// </summary>
+    /// <summary>Translates one keyboard or swipe gesture into a command; never moves behind UI.</summary>
     [RequireComponent(typeof(PlayerCubeController))]
     public sealed class PlayerInputHandler : MonoBehaviour
     {
@@ -18,419 +17,271 @@ namespace CubeShift.Player
         [SerializeField, Min(10f)] private float swipeThreshold = 55f;
         [SerializeField] private bool allowMouseSwipeInEditor = true;
         [SerializeField] private bool safeSwipeMoves;
-        [SerializeField, Min(0f)] private float holdRepeatDelay = 0.06f;
-
-        private bool pointerIsDown;
-        private Vector2 pointerStartPosition;
-        private Vector2 pointerLastPosition;
-        private Vector2Int heldDirection;
-        private float nextHoldMoveTime;
+        [SerializeField, Min(0.04f)] private float holdRepeatDelay = 0.10f;
+        private readonly List<RaycastResult> uiHits = new List<RaycastResult>(8);
+        private EventSystem lastEventSystem;
+        private PointerEventData uiPointer;
+        private Vector2 start, last;
+        private bool tracking, eligible, trackedTouch, requireKeyRelease;
+        private bool focused = true, suspended, requirePointerRelease, requireUndoRelease;
+        private Vector2Int held;
+        private float nextRepeat;
+        private int seenRewind, seenInterruption;
+#if ENABLE_INPUT_SYSTEM
+        private Keyboard lastKeyboard;
+#endif
 
         private void Awake()
         {
-            if (player == null)
-            {
-                player = GetComponent<PlayerCubeController>();
-            }
-
-            swipeThreshold = Mathf.Min(swipeThreshold, 55f);
-            safeSwipeMoves = false;
+            if (player == null) player = GetComponent<PlayerCubeController>();
         }
+
+        private void OnEnable() => RequireRelease();
+        private void OnDisable() => RequireRelease();
+        private void RequireRelease()
+        {
+            if (player) player.CancelBufferedInputFrom(this);
+            tracking = eligible = trackedTouch = false;
+            held = Vector2Int.zero;
+            requireKeyRelease = requirePointerRelease = requireUndoRelease = true;
+        }
+
+        private void OnApplicationFocus(bool active)
+        {
+            focused = active;
+            RequireRelease();
+        }
+        private void OnApplicationPause(bool paused) { suspended = paused; RequireRelease(); }
 
         private void Update()
         {
-            if (player == null)
+            if (player == null || !focused || suspended) return;
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            if (keyboard != null && !keyboard.enabled) keyboard = null;
+            if (lastKeyboard != keyboard)
             {
+                player.CancelBufferedInputFrom(this);
+                lastKeyboard = keyboard;
+                requireKeyRelease = requireUndoRelease = true;
+                held = Vector2Int.zero;
+            }
+#endif
+            if (Time.timeScale <= 0f || player.IsFalling || seenRewind != player.RewindSerial ||
+                seenInterruption != player.InputInterruptionSerial ||
+                (player.Manager != null && player.Manager.IsTransitioning))
+            {
+                seenRewind = player.RewindSerial;
+                seenInterruption = player.InputInterruptionSerial;
+                RequireRelease();
                 return;
             }
 
-            if (!player.CanReceiveInput)
+            if (requireUndoRelease)
             {
-                CancelSwipeTracking();
+                if (!ReadUndo(false)) requireUndoRelease = false;
+            }
+            else if (ReadUndo(true) && (player.CanUndo || player.IsResolvingTurn))
+            {
+                player.UndoLastMove();
+                RequireRelease();
+                seenRewind = player.RewindSerial;
                 return;
             }
 
-            if (TryReadKeyboardDirection(out Vector2Int keyboardDirection))
+            if (requirePointerRelease)
             {
-                TryMoveFromInput(keyboardDirection);
+                if (!PointerDown()) requirePointerRelease = false;
+            }
+            else if (ReadPointer(out Vector2Int swipe))
+            {
+                if (safeSwipeMoves) player.TrySafeMove(swipe);
+                else player.TryMove(swipe);
                 return;
             }
 
-            if (TryReadSwipeDirection(out Vector2Int swipeDirection))
+            Vector2Int newest = ReadKey(true);
+            if (requireKeyRelease)
             {
-                if (safeSwipeMoves)
-                {
-                    player.TrySafeMove(swipeDirection);
-                }
-                else
-                {
-                    player.TryMove(swipeDirection);
-                }
+                // A held key must not immediately repeat the same failed move after a rewind.
+                if (ReadKey(false) != Vector2Int.zero) return;
+                requireKeyRelease = false; held = Vector2Int.zero;
             }
+            if (newest != Vector2Int.zero)
+            {
+                held = newest;
+                nextRepeat = 0f;
+                if (!player.CanReceiveInput && player.IsResolvingTurn)
+                    player.TryQueueFreshMove(newest, this); // pressed edge; never the held repeat below
+            }
+            else if (held == Vector2Int.zero || !IsKeyHeld(held)) held = ReadKey(false);
+
+            if (!player.CanReceiveInput || held == Vector2Int.zero || Time.unscaledTime < nextRepeat) return;
+            if (player.TryMove(held))
+            {
+                eligible = false;
+                nextRepeat = Time.unscaledTime + Mathf.Max(.04f, holdRepeatDelay);
+            }
+            else nextRepeat = Time.unscaledTime + .18f; // A held wall does not spam feedback.
         }
 
-        private bool TryReadKeyboardDirection(out Vector2Int direction)
+        private static bool ReadUndo(bool pressed)
         {
-            direction = Vector2Int.zero;
-
 #if ENABLE_INPUT_SYSTEM
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                if (keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame)
-                {
-                    heldDirection = Vector2Int.up;
-                    nextHoldMoveTime = 0f;
-                }
-                else if (keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame)
-                {
-                    heldDirection = Vector2Int.down;
-                    nextHoldMoveTime = 0f;
-                }
-                else if (keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame)
-                {
-                    heldDirection = Vector2Int.left;
-                    nextHoldMoveTime = 0f;
-                }
-                else if (keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame)
-                {
-                    heldDirection = Vector2Int.right;
-                    nextHoldMoveTime = 0f;
-                }
-                else if (heldDirection == Vector2Int.zero)
-                {
-                    heldDirection = ReadHeldInputSystemDirection(keyboard);
-                }
-
-                if (heldDirection != Vector2Int.zero && IsInputSystemDirectionHeld(keyboard, heldDirection))
-                {
-                    if (Time.unscaledTime >= nextHoldMoveTime)
-                    {
-                        direction = heldDirection;
-                        return true;
-                    }
-
-                    return false;
-                }
-
-                heldDirection = Vector2Int.zero;
-
-                if (keyboard.wKey.wasPressedThisFrame || keyboard.upArrowKey.wasPressedThisFrame)
-                {
-                    direction = Vector2Int.up;
-                    return true;
-                }
-
-                if (keyboard.sKey.wasPressedThisFrame || keyboard.downArrowKey.wasPressedThisFrame)
-                {
-                    direction = Vector2Int.down;
-                    return true;
-                }
-
-                if (keyboard.aKey.wasPressedThisFrame || keyboard.leftArrowKey.wasPressedThisFrame)
-                {
-                    direction = Vector2Int.left;
-                    return true;
-                }
-
-                if (keyboard.dKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame)
-                {
-                    direction = Vector2Int.right;
-                    return true;
-                }
-            }
-#endif
-
-#if ENABLE_LEGACY_INPUT_MANAGER
-            if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
-            {
-                heldDirection = Vector2Int.up;
-                nextHoldMoveTime = 0f;
-            }
-            else if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))
-            {
-                heldDirection = Vector2Int.down;
-                nextHoldMoveTime = 0f;
-            }
-            else if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow))
-            {
-                heldDirection = Vector2Int.left;
-                nextHoldMoveTime = 0f;
-            }
-            else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow))
-            {
-                heldDirection = Vector2Int.right;
-                nextHoldMoveTime = 0f;
-            }
-            else if (heldDirection == Vector2Int.zero)
-            {
-                heldDirection = ReadHeldLegacyDirection();
-            }
-
-            if (heldDirection != Vector2Int.zero && IsLegacyDirectionHeld(heldDirection))
-            {
-                if (Time.unscaledTime >= nextHoldMoveTime)
-                {
-                    direction = heldDirection;
-                    return true;
-                }
-
-                return false;
-            }
-
-            heldDirection = Vector2Int.zero;
-
-            if (Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow))
-            {
-                direction = Vector2Int.up;
-                return true;
-            }
-
-            if (Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow))
-            {
-                direction = Vector2Int.down;
-                return true;
-            }
-
-            if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow))
-            {
-                direction = Vector2Int.left;
-                return true;
-            }
-
-            if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow))
-            {
-                direction = Vector2Int.right;
-                return true;
-            }
-#endif
-
+            var k = Keyboard.current;
+            return k != null && k.enabled && (pressed ? k.zKey.wasPressedThisFrame || k.backspaceKey.wasPressedThisFrame :
+                k.zKey.isPressed || k.backspaceKey.isPressed);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return pressed ? Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Backspace) :
+                Input.GetKey(KeyCode.Z) || Input.GetKey(KeyCode.Backspace);
+#else
             return false;
-        }
-
-        private void TryMoveFromInput(Vector2Int direction)
-        {
-            if (player.TryMove(direction))
-            {
-                nextHoldMoveTime = Time.unscaledTime + holdRepeatDelay;
-                CancelSwipeTracking();
-            }
-        }
-
-#if ENABLE_INPUT_SYSTEM
-        private static bool IsInputSystemDirectionHeld(Keyboard keyboard, Vector2Int direction)
-        {
-            if (direction == Vector2Int.up)
-            {
-                return keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed;
-            }
-
-            if (direction == Vector2Int.down)
-            {
-                return keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed;
-            }
-
-            if (direction == Vector2Int.left)
-            {
-                return keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed;
-            }
-
-            return direction == Vector2Int.right && (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed);
-        }
-
-        private static Vector2Int ReadHeldInputSystemDirection(Keyboard keyboard)
-        {
-            if (keyboard == null)
-            {
-                return Vector2Int.zero;
-            }
-
-            if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed)
-            {
-                return Vector2Int.up;
-            }
-
-            if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed)
-            {
-                return Vector2Int.down;
-            }
-
-            if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed)
-            {
-                return Vector2Int.left;
-            }
-
-            return keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? Vector2Int.right : Vector2Int.zero;
-        }
 #endif
-
-#if ENABLE_LEGACY_INPUT_MANAGER
-        private static bool IsLegacyDirectionHeld(Vector2Int direction)
-        {
-            if (direction == Vector2Int.up)
-            {
-                return Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
-            }
-
-            if (direction == Vector2Int.down)
-            {
-                return Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
-            }
-
-            if (direction == Vector2Int.left)
-            {
-                return Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
-            }
-
-            return direction == Vector2Int.right && (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow));
         }
 
-        private static Vector2Int ReadHeldLegacyDirection()
+        private bool PointerDown()
         {
-            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow))
-            {
-                return Vector2Int.up;
-            }
-
-            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow))
-            {
-                return Vector2Int.down;
-            }
-
-            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow))
-            {
-                return Vector2Int.left;
-            }
-
-            return Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? Vector2Int.right : Vector2Int.zero;
-        }
-#endif
-
-        private bool TryReadSwipeDirection(out Vector2Int direction)
-        {
-            direction = Vector2Int.zero;
-
 #if ENABLE_INPUT_SYSTEM
-            if (TryReadInputSystemTouch(out direction))
-            {
-                return true;
-            }
-
+            var screen=Touchscreen.current;
+            if(screen!=null)foreach(var touch in screen.touches)if(touch.press.isPressed)return true;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (allowMouseSwipeInEditor && TryReadInputSystemMouse(out direction))
-            {
-                return true;
-            }
+            return allowMouseSwipeInEditor && Mouse.current!=null && Mouse.current.leftButton.isPressed;
+#else
+            return false;
 #endif
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            if (TryReadLegacyTouch(out direction))
-            {
-                return true;
-            }
+            return Input.touchCount>0 || (allowMouseSwipeInEditor && Input.GetMouseButton(0));
+#else
+            return false;
+#endif
+        }
 
+        private static Vector2Int ReadKey(bool pressed)
+        {
+            if (Key(Vector2Int.up, pressed)) return Vector2Int.up;
+            if (Key(Vector2Int.down, pressed)) return Vector2Int.down;
+            if (Key(Vector2Int.left, pressed)) return Vector2Int.left;
+            if (Key(Vector2Int.right, pressed)) return Vector2Int.right;
+            return Vector2Int.zero;
+        }
+
+        private static bool IsKeyHeld(Vector2Int direction) => Key(direction, false);
+        private static bool Key(Vector2Int dir, bool pressed)
+        {
+#if ENABLE_INPUT_SYSTEM
+            var k = Keyboard.current;
+            if (k == null || !k.enabled) return false;
+            var a = dir == Vector2Int.up ? k.wKey : dir == Vector2Int.down ? k.sKey : dir == Vector2Int.left ? k.aKey : k.dKey;
+            var b = dir == Vector2Int.up ? k.upArrowKey : dir == Vector2Int.down ? k.downArrowKey : dir == Vector2Int.left ? k.leftArrowKey : k.rightArrowKey;
+            return pressed ? a.wasPressedThisFrame || b.wasPressedThisFrame : a.isPressed || b.isPressed;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            KeyCode a = dir == Vector2Int.up ? KeyCode.W : dir == Vector2Int.down ? KeyCode.S : dir == Vector2Int.left ? KeyCode.A : KeyCode.D;
+            KeyCode b = dir == Vector2Int.up ? KeyCode.UpArrow : dir == Vector2Int.down ? KeyCode.DownArrow : dir == Vector2Int.left ? KeyCode.LeftArrow : KeyCode.RightArrow;
+            return pressed ? Input.GetKeyDown(a) || Input.GetKeyDown(b) : Input.GetKey(a) || Input.GetKey(b);
+#else
+            return false;
+#endif
+        }
+
+        private bool ReadPointer(out Vector2Int direction)
+        {
+            direction = Vector2Int.zero;
+#if ENABLE_INPUT_SYSTEM
+            var screen = Touchscreen.current;
+            if (screen == null && trackedTouch)
+            {
+                trackedTouch = false;
+                return Gesture(false, last, true, out direction);
+            }
+            if (screen != null && (screen.primaryTouch.press.isPressed || trackedTouch))
+            {
+                bool down = screen.primaryTouch.press.isPressed;
+                int contacts=0;
+                foreach(var contact in screen.touches)if(contact.press.isPressed)contacts++;
+                bool canceled=screen.primaryTouch.phase.ReadValue()==UnityEngine.InputSystem.TouchPhase.Canceled ||
+                    contacts>1 || (!down && contacts>0) || (tracking && !trackedTouch);
+                Vector2 pos = screen.primaryTouch.position.ReadValue();
+                trackedTouch = down;
+                return Gesture(down,pos,canceled,out direction);
+            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (allowMouseSwipeInEditor && TryReadLegacyMouse(out direction))
+            var mouse = Mouse.current;
+            if (allowMouseSwipeInEditor && mouse != null)
+                return Gesture(mouse.leftButton.isPressed, mouse.position.ReadValue(), false, out direction);
+#endif
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            if (Input.touchCount > 0)
             {
-                return true;
+                Touch t = Input.GetTouch(0);
+                bool down=t.phase!=TouchPhase.Canceled && t.phase!=TouchPhase.Ended;
+                bool canceled=t.phase==TouchPhase.Canceled || Input.touchCount>1 || (tracking&&!trackedTouch);
+                trackedTouch=down;
+                return Gesture(down,t.position,canceled,out direction);
             }
+            if (trackedTouch) { trackedTouch = false; return Gesture(false, last, true, out direction); }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (allowMouseSwipeInEditor)
+                return Gesture(Input.GetMouseButton(0), Input.mousePosition, false, out direction);
 #endif
 #endif
-
             return false;
         }
 
-#if ENABLE_INPUT_SYSTEM
-        private bool TryReadInputSystemTouch(out Vector2Int direction)
+        private bool Gesture(bool down, Vector2 position, bool canceled, out Vector2Int direction)
         {
             direction = Vector2Int.zero;
-
-            Touchscreen touchscreen = Touchscreen.current;
-            if (touchscreen == null)
+            if (down)
             {
+                if (!tracking)
+                {
+                    tracking = true;
+                    start = position;
+                    eligible = player.CanReceiveInput && !IsOnInterface(position);
+                }
+                if (canceled || !player.CanReceiveInput) eligible = false;
+                last = position;
                 return false;
             }
-
-            bool isPressed = touchscreen.primaryTouch.press.isPressed;
-            Vector2 position = touchscreen.primaryTouch.position.ReadValue();
-            return UpdateSwipeState(isPressed, position, out direction);
+            if (!tracking) return false;
+            tracking = false;
+            bool accepted = !canceled && eligible && player.CanReceiveInput;
+            eligible = false;
+            if (!accepted) return false;
+            // Use the last touch sample when platforms clear the released primary position.
+            Vector2 end = position == Vector2.zero && last != Vector2.zero ? last : position;
+            float threshold = Mathf.Clamp(Mathf.Min(Screen.width, Screen.height) * .065f, 18f, Mathf.Max(18f, swipeThreshold));
+            return GridSwipeMapping.TryFromSwipe(end-start,threshold,player.transform.position,out direction);
         }
 
-        private bool TryReadInputSystemMouse(out Vector2Int direction)
+#if UNITY_EDITOR
+        /// <summary>Exercises the real release mapper and cancellation gate without dispatching a move.
+        /// Only the isolated Editor batch harness may call this on a settled, untracked actor.</summary>
+        public bool RehearseSwipeForQA(Vector2 from,Vector2 to,bool interrupted,out Vector2Int direction)
         {
-            direction = Vector2Int.zero;
-
-            Mouse mouse = Mouse.current;
-            if (mouse == null)
+            if(!Application.isBatchMode || player==null || !player.CanReceiveInput || tracking)
+                throw new System.InvalidOperationException("Swipe QA requires a settled, isolated actor.");
+            Vector2 savedStart=start,savedLast=last;bool savedEligible=eligible;
+            try
             {
-                return false;
+                Gesture(true,from,false,out _);
+                if(interrupted)Gesture(true,(from+to)*.5f,true,out _);
+                return Gesture(false,to,false,out direction);
             }
-
-            bool isPressed = mouse.leftButton.isPressed;
-            Vector2 position = mouse.position.ReadValue();
-            return UpdateSwipeState(isPressed, position, out direction);
+            finally{start=savedStart;last=savedLast;tracking=false;eligible=savedEligible;}
         }
 #endif
 
-#if ENABLE_LEGACY_INPUT_MANAGER
-        private bool TryReadLegacyTouch(out Vector2Int direction)
+        // IsPointerOverGameObject() in Update can refer to the preceding EventSystem tick
+        // or a different touch ID. Query the actual press position once per gesture instead.
+        private bool IsOnInterface(Vector2 position)
         {
-            direction = Vector2Int.zero;
-
-            if (Input.touchCount <= 0)
-            {
-                return false;
-            }
-
-            Touch touch = Input.GetTouch(0);
-            bool isPressed = touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled;
-            return UpdateSwipeState(isPressed, touch.position, out direction);
-        }
-
-        private bool TryReadLegacyMouse(out Vector2Int direction)
-        {
-            bool isPressed = Input.GetMouseButton(0);
-            return UpdateSwipeState(isPressed, Input.mousePosition, out direction);
-        }
-#endif
-
-        private bool UpdateSwipeState(bool isPressed, Vector2 position, out Vector2Int direction)
-        {
-            direction = Vector2Int.zero;
-
-            if (isPressed && !pointerIsDown)
-            {
-                pointerIsDown = true;
-                pointerStartPosition = position;
-                pointerLastPosition = position;
-                return false;
-            }
-
-            if (isPressed)
-            {
-                pointerLastPosition = position;
-                return false;
-            }
-
-            if (!pointerIsDown)
-            {
-                return false;
-            }
-
-            pointerIsDown = false;
-            Vector2 swipeDelta = pointerLastPosition - pointerStartPosition;
-            return TryConvertSwipeToDirection(swipeDelta, out direction);
-        }
-
-        private bool TryConvertSwipeToDirection(Vector2 swipeDelta, out Vector2Int direction)
-        {
-            return GridDirectionUtility.TryFromSwipeDelta(swipeDelta, swipeThreshold, out direction);
-        }
-
-        private void CancelSwipeTracking()
-        {
-            pointerIsDown = false;
-            pointerStartPosition = Vector2.zero;
-            pointerLastPosition = Vector2.zero;
+            EventSystem es = EventSystem.current;
+            if (es == null) return false;
+            if (es != lastEventSystem) { lastEventSystem = es; uiPointer = new PointerEventData(es); }
+            uiPointer.Reset(); uiPointer.position = position;
+            uiHits.Clear(); es.RaycastAll(uiPointer, uiHits);
+            foreach (RaycastResult hit in uiHits) if (hit.module is GraphicRaycaster) return true;
+            return false;
         }
     }
 }

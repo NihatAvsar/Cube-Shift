@@ -18,6 +18,9 @@ namespace CubeShift.Tiles
         public Vector2Int GridPosition => gridPosition;
         public int HeightLevel => heightLevel;
         public virtual TileEffectType EffectType => TileEffectType.None;
+        // A closed door/bridge has a floor but refuses entry. A collapsed tile is a hole.
+        // Never deduce gameplay from a decorative renderer or a collider's shrinking bounds.
+        public virtual bool ProvidesFloor => true;
 
         public virtual bool CanPlayerEnter(PlayerCubeController player)
         {

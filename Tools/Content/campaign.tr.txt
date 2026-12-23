@@ -1,0 +1,151 @@
+# Türkçe bölüm adları ve oyuncu ipuçları. Sayı, dile göre değişmeyen kayıt kimliğidir.
+
+@ 01 | İlk Dönemeç
+ipucu: Küpü çıkışa yuvarla. Her adımda çeyrek tur döner.
+
+@ 02 | Devre Tamam
+ipucu: Başlangıçta sarı yüz sağda. Düğmeye doğru sağa yuvarlan ki sarı yüz alta gelsin.
+
+@ 03 | Yan Giriş
+ipucu: Yeşil düğmeye farklı yollardan ulaşabilirsin. Hangi yüzle ineceğini izlediğin yol belirler.
+
+@ 04 | Çeyrek Tur
+ipucu: Dört karoluk bir karenin çevresini dolaş. Başladığın yere döndüğünde başka bir yüz altta olacak.
+
+@ 05 | Buz Molası
+ipucu: Buza girmeden yönünü seç. Kaymayan karoya ulaştığında yeniden dönebilirsin.
+
+@ 06 | Boşluğun Ötesi
+ipucu: Yaya düz gir. Küpü aynı yönde iki kare daha sıçratır; ortadaki boşluğu aşarsın.
+
+@ 07 | Kıvrımlı Hat
+ipucu: Küp buzda kayarken de döner. Mor düğmeye yaklaşmadan önce iniş yerinde hangi yüzün altta olduğuna bak.
+
+@ 08 | Dönüş Sinyali
+ipucu: Düğme çıkıştan uzakta. Kapıya dönmeden önce düğmenin yanındaki küçük döngüde dolaşıp maviyi alta getir.
+
+@ 09 | Perçin Hattı
+ipucu: Çıkış için önce çatlak karoya bas. Üzerinde durduğun sürece güvenli; ayrılınca çöker, bir sonraki hamlen bitince geri gelir.
+
+@ 10 | Depo Seferi
+ipucu: Buza girmeden avludaki düğmeye bas. Yaydan sonra yürüyerek geri dönüş yok; düğmeyi atladıysan hamleni geri al.
+
+@ 11 | Kopma Çizgisi
+ipucu: Tek kullanımlık karo, üzerinden ayrılınca kalıcı olarak çöker. Çıkışa doğru geç; erken dönersen hamleni geri al.
+
+@ 12 | Zarfı Kapat
+ipucu: Tek kullanımlık karo seni yalnız bir kez geçirir. Karşı kıyıdaki kapıyı bu kıyıdan ayrılmadan aç.
+
+@ 13 | Açılır Köprü
+ipucu: Basınç plakası köprünün iki parçasını da kaldırır. Önce plakaya bas, sonra karşıya geç.
+
+@ 14 | Karşı Ağırlık
+ipucu: Basınç plakasına kırmızı yüz alttayken bas. Başlangıcın yanındaki karede dolaşıp plakaya başka yönden gelebilirsin.
+
+@ 15 | Buzdan Dönüş
+ipucu: Aynı buz hattında iki yöne de kayabilirsin. Düğme karşı yakada, açtığı kapı ise başladığın yakada.
+
+@ 16 | Ters Kutuplar
+ipucu: Basınç plakası bir köprüyü kaldırırken diğerini indirir. Plakaya basmadan önce başta geçilebilir olan köprüyü kullan.
+
+@ 17 | Basamaklı Kuyu
+ipucu: Çıkışın yanındaki alçak karo iki kademe aşağıda. Dıştaki basamakları izle; bir yuvarlanışta en fazla bir kademe inip çıkabilirsin.
+
+@ 18 | İki Yaka
+ipucu: İki geçişte de tek kullanımlık karo var. Giderken birini kullan, öbürünü dönüşe bırak.
+
+@ 19 | Kapı Kapı
+ipucu: Bir kapının ardında ikinci bir düğme var. O düğmenin açtığı kapıysa başladığın tarafta.
+
+@ 20 | Makas Ustası
+ipucu: Tek kullanımlık karoya çıkmadan bu yakadaki düğmeye bas. Erken çıkarsan hamleni geri al. Karşıda, köşede dönüp basınç plakasına uygun yüzle gir.
+
+@ 21 | Çifte Kazanç
+ipucu: Bir basınç plakası iki köprüyü de kaldırır. Çıkışa giden köprüden önce, kapıyı açan düğmenin olduğu küçük adaya uğra.
+
+@ 22 | Diyapazon
+ipucu: İki düğme de aynı kapıyı açar. Çatalın ucunu seçerken küpün hangi yüzünü alta getirebileceğine bak.
+
+@ 23 | Buzul Kontağı
+ipucu: Buz hattı doğrudan basınç plakasında biter. Plakaya hangi yüzün ineceğini buza girmeden hesapla.
+
+@ 24 | Hurda Döngüsü
+ipucu: Tek kullanımlık karo geri gelmez, çatlak geçit ise yeniden oluşur. Hangisini dönüşte kullanabileceğini düşün.
+
+@ 25 | Prizma Rölesi
+ipucu: Tek kullanımlık karolu yan hat ve kapıdan geçen yol, yaydan önce birleşir. Kavşaktan ayrılmadan çıkışın istediği hedefleri kontrol et.
+
+@ 26 | İkinci Vardiya
+ipucu: Düğmeye giden köprüyle çıkış köprüsü aynı anda geçilebilir olamaz. Ortadaki basınç plakasını bir kez daha kullanabilirsin.
+
+@ 27 | Aktarmasız Hat
+ipucu: İki buz hattı ve aradaki yay seni aynı yöne taşır. Zincir bittiğinde basınç plakasına hangi yüzün indiğini izle.
+
+@ 28 | Döner Güverte
+ipucu: Döner tabla küpü çevirir ama alt yüz değişmez. İlk gelişinde tabladan sağa yuvarlan; yeşil yüz alta gelecek.
+
+@ 29 | Bobin Sarımı
+ipucu: Kesişen buz hatlarının ortasında dönemezsin. Düğmeye ve basınç plakasına ulaşmak için kaymayan iki girişi bul.
+
+@ 30 | Saat Maşası
+ipucu: Her basınç plakası köprü çiftini yalnız bir kez değiştirir. İlkiyle orta adaya geç; diğerini çıkmak için kullan.
+
+@ 31 | Cam Bahçe
+ipucu: Her adaya girerken dönüş için bir geçiş sakla. Batıdaki düğme doğu kapısını, doğudaki basınç plakası batıdaki çıkış köprüsünü açar.
+
+@ 32 | Çatı Sırtı
+ipucu: Yukarıdaki basınç plakası haritada çıkışa yakın görünür ama oradan doğrudan aşağı inemezsin. Dönüşte orta terasa yönel.
+
+@ 33 | Hava Kilidi
+ipucu: İki düğme zıt yüzleri istiyor. Döner tabla, sonraki hamlede hangi yüzün alta geleceğini değiştirir.
+
+@ 34 | Hayalet Hat
+ipucu: İki yaydan da aynı düğmeye ulaşabilirsin. Yanlış yüz alta geliyorsa öteki yönden sıçramayı dene.
+
+@ 35 | Kapı Freni
+ipucu: Kapalı bir kapı buzda fren görevi görür. Durduğunda hattan yana sap ve kapıyı açan düğmeyi bul.
+
+@ 36 | İğne Deliği
+ipucu: Yay, ortadaki karoya basmadan geçmeni sağlar. Tek kullanımlık karonun üzerinden sıçra ki dönüşte seni kapıya doğru taşısın.
+
+@ 37 | Ters Sevkiyat
+ipucu: Çıkış başlangıcın yakınında ama tek kullanımlık karo uzakta. Kestirmeden dönmeden önce hedeflerine bak.
+
+@ 38 | Zikzak Viyadük
+ipucu: İlk sıçramadan önce aşağıdaki düğmeye bas. Erken atlarsan hamleni geri al. Dönüş yayına dış kenardan gir; iniş yeri bir basınç plakası.
+
+@ 39 | Köprü Freni
+ipucu: Önce geçilebilir köprüyü aş. Karşı yakadaki plakayla köprüyü indir; geri kayarken çıkış sapağında durabilirsin.
+
+@ 40 | Cam Atölyesi
+ipucu: Buz seni karşıya taşır, tek kullanımlık karo ise ardındaki yolu keser. Başladığın yakaya geri sıçratacak yayı bul.
+
+@ 41 | Ay Saati
+ipucu: Üç kilit de çıkış yolunda. Düğmeler arasında dolaşırken döner tablayı kullanıp bir sonraki yüzü hazırlayabilirsin.
+
+@ 42 | Ark Lambası
+ipucu: Kapı sıçramanın ortasında kalsa bile kapalıysa yayı durdurur. Önce yayda durup yüksekteki düğmeye çık.
+
+@ 43 | Yıldız Haritası
+ipucu: Kuzeydeki basınç plakası doğu köprüsünü kurar. Doğudaki düğme güney kolunu, güneydeki düğme de dönüş yolunu açar.
+
+@ 44 | Ardıl Görüntü
+ipucu: Aynı yayla iki adaya ulaşabilirsin. Önce doğudaki düğmeye bas; sonra kuzeydeki plakaya sıçramak için yaya tek kullanımlık karodan yaklaş.
+
+@ 45 | Negatif Alan
+ipucu: Düğmeye giderken de dönerken de aynı basınç plakasından geçeceksin. Önemli olan her geçişte değil, toplamda tek sayıda çalışması.
+
+@ 46 | Işıklar Açık
+ipucu: İlk basınç plakası köprülerin durumunu tersine çevirir; uzaktaki plaka ikisini de kaldırır. İlk adadan yayla ayrıl.
+
+@ 47 | Gölge Adımı
+ipucu: Ortadaki tek kullanımlık karodan alt atölyeye in. İki kumandayı da kullan; yay, dönüşte karonun bıraktığı boşluğu aşar.
+
+@ 48 | Karanlık Oda
+ipucu: İlk kayışta başlangıçtaki kapıyı kapalı bırak. Kapıyı açıp son buz hattını kullanmadan önce üstteki dönüş köprüsünü kur.
+
+@ 49 | Alacakaranlık Panosu
+ipucu: Batıdaki ve ortadaki plakalar farklı köprü çiftlerini değiştirir. Hangi köprülerin açılıp kapandığını izle; doğu çıkış yolundan önce kuzeydeki düğmeye bas.
+
+@ 50 | Son Işık
+ipucu: Giderken geçilebilir köprüyü aş. Geri sıçramadan önce o köprüyü indir ve son kapıyı aç; son kayışında ışığa dönebileceksin.

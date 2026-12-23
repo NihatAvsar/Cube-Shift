@@ -1,171 +1,94 @@
 using System.Collections;
-using CubeShift.Player;
 using CubeShift.Core;
 using CubeShift.LevelDesign;
+using CubeShift.Player;
 using UnityEngine;
 using UnityEngine.Events;
 
 namespace CubeShift.Tiles
 {
-    /// <summary>
-    /// Button tile foundation. It can later open doors or power objects when the yellow face is down.
-    /// </summary>
-    public sealed class ButtonTile : TileBase
+    /// <summary>A button opens its linked doors only with the required landing face.</summary>
+    public sealed class ButtonTile : ReversibleTile
     {
         [System.Serializable]
-        public sealed class PlayerCubeEvent : UnityEvent<PlayerCubeController>
-        {
-        }
+        public sealed class PlayerCubeEvent : UnityEvent<PlayerCubeController> { }
 
-        [Header("Activation Rules")]
         [SerializeField] private bool requireYellowBottomFace;
         [SerializeField] private RequiredCubeFace requiredFace = RequiredCubeFace.Any;
         [SerializeField] private bool triggerOnce = true;
         [SerializeField] private bool logDebugMessages;
-
-        [Header("Visual Feedback")]
         [SerializeField] private Color activatedColor = new Color(0.2f, 1f, 0.35f);
         [SerializeField] private Color rejectedColor = new Color(1f, 0.2f, 0.15f);
-        [SerializeField, Min(0.05f)] private float rejectedFlashDuration = 0.35f;
-
-        [Header("Events")]
-        [SerializeField] private DoorTile[] controlledDoors;
+        [SerializeField, Min(0.05f)] private float rejectedFlashDuration = 0.25f;
+        [SerializeField] private DoorTile[] controlledDoors = System.Array.Empty<DoorTile>();
         [SerializeField] private PlayerCubeEvent onActivated;
         [SerializeField] private UnityEvent onRejected;
 
+        private CircuitFeedbackView circuitFeedback;
         private bool hasActivated;
-        private Renderer[] tileRenderers;
-        private MaterialPropertyBlock propertyBlock;
         private Coroutine feedbackRoutine;
 
         public bool HasActivated => hasActivated;
-        public RequiredCubeFace RequiredFace => requiredFace;
+        public RequiredCubeFace RequiredFace => requiredFace == RequiredCubeFace.Any && requireYellowBottomFace
+            ? RequiredCubeFace.Yellow : requiredFace;
         public override TileEffectType EffectType => TileEffectType.Button;
+        public override int CaptureTurnState() => hasActivated ? 1 : 0;
 
-        private void Awake()
+        public override void RestoreTurnState(int state)
         {
-            tileRenderers = GetComponentsInChildren<Renderer>();
-            propertyBlock = new MaterialPropertyBlock();
+            CancelFeedback();
+            hasActivated = state != 0;
+            if (hasActivated) TintSurface(activatedColor);
+            else RestoreSurfaceTint();
         }
 
         protected override void HandlePlayerLanded(PlayerCubeController player)
         {
-            if (triggerOnce && hasActivated)
+            if (triggerOnce && hasActivated) return;
+            if (RequiredFace.Matches(player.BottomFace))
             {
-                return;
-            }
-
-            if (MatchesRequiredFace(player.BottomFace))
-            {
-                hasActivated = true;
-                JuiceEffectsManager.Instance.SpawnButtonPressParticles(transform.position, activatedColor);
+                RestoreTurnState(1);
+                GameplayFeedback.Switch(transform.position, activatedColor);
                 LevelManager.Instance?.RegisterObjective(LevelObjective.YellowButton);
-                ShowColor(activatedColor);
-                OpenControlledDoors();
+                if (controlledDoors != null)
+                    foreach (DoorTile door in controlledDoors)
+                        if (door != null) door.Open();
+                GameplayFeedback.CircuitActivated(circuitFeedback,this);
                 onActivated?.Invoke(player);
                 return;
             }
 
-            if (logDebugMessages)
-            {
-                Debug.Log($"Button rejected. Required face: {GetEffectiveRequiredFace()}, current bottom face: {player.BottomFace}.", this);
-            }
-
-            if (feedbackRoutine != null)
-            {
-                StopCoroutine(feedbackRoutine);
-            }
-            feedbackRoutine = StartCoroutine(ShowRejectedFeedback());
+            if (logDebugMessages) Debug.Log($"Button needs {RequiredFace}; got {player.BottomFace}.", this);
+            CancelFeedback();
+            GameplayFeedback.PlayReject();
+            if (!PresentationSettings.ReducedEffects)
+                feedbackRoutine = StartCoroutine(ShowRejection());
+            else if (hasActivated)
+                TintSurface(activatedColor);
+            else
+                RestoreSurfaceTint();
+            GameplayFeedback.CircuitRejected(circuitFeedback,this,RequiredFace,player.BottomFace);
             onRejected?.Invoke();
         }
 
-        public void ConfigureRequiredFace(RequiredCubeFace newRequiredFace)
-        {
-            requiredFace = newRequiredFace;
-        }
+        internal void SetCircuitFeedback(CircuitFeedbackView view) { circuitFeedback = view; }
+        public void ConfigureRequiredFace(RequiredCubeFace face) { requiredFace = face; }
+        public void ResetButton() { RestoreTurnState(0); }
+        public void SetControlledDoors(DoorTile[] doors) { controlledDoors = doors ?? System.Array.Empty<DoorTile>(); }
 
-        public void ResetButton()
+        private void CancelFeedback()
         {
-            hasActivated = false;
-            ClearColorOverride();
-        }
-
-        public void SetControlledDoors(DoorTile[] doors)
-        {
-            controlledDoors = doors ?? System.Array.Empty<DoorTile>();
-        }
-
-        private void OpenControlledDoors()
-        {
-            foreach (DoorTile door in controlledDoors)
-            {
-                if (door != null)
-                {
-                    door.Open();
-                }
-            }
-        }
-
-        private bool MatchesRequiredFace(CubeFace bottomFace)
-        {
-            RequiredCubeFace effectiveRequiredFace = GetEffectiveRequiredFace();
-            return effectiveRequiredFace == RequiredCubeFace.Any
-                || effectiveRequiredFace.ToString() == bottomFace.ToString();
-        }
-
-        private RequiredCubeFace GetEffectiveRequiredFace()
-        {
-            if (requiredFace != RequiredCubeFace.Any)
-            {
-                return requiredFace;
-            }
-
-            return requireYellowBottomFace ? RequiredCubeFace.Yellow : RequiredCubeFace.Any;
-        }
-
-        private IEnumerator ShowRejectedFeedback()
-        {
-            ShowColor(rejectedColor);
-            yield return new WaitForSeconds(rejectedFlashDuration);
-            ClearColorOverride();
+            if (feedbackRoutine != null) StopCoroutine(feedbackRoutine);
             feedbackRoutine = null;
         }
 
-        private void ShowColor(Color color)
+        private IEnumerator ShowRejection()
         {
-            if (tileRenderers == null || propertyBlock == null)
-            {
-                return;
-            }
-
-            foreach (Renderer tileRenderer in tileRenderers)
-            {
-                if (tileRenderer == null)
-                {
-                    continue;
-                }
-
-                tileRenderer.GetPropertyBlock(propertyBlock);
-                propertyBlock.SetColor("_BaseColor", color);
-                propertyBlock.SetColor("_Color", color);
-                tileRenderer.SetPropertyBlock(propertyBlock);
-            }
-        }
-
-        private void ClearColorOverride()
-        {
-            if (tileRenderers == null)
-            {
-                return;
-            }
-
-            foreach (Renderer tileRenderer in tileRenderers)
-            {
-                if (tileRenderer != null)
-                {
-                    tileRenderer.SetPropertyBlock(null);
-                }
-            }
+            TintSurface(rejectedColor);
+            yield return new WaitForSeconds(rejectedFlashDuration);
+            if (hasActivated) TintSurface(activatedColor);
+            else RestoreSurfaceTint();
+            feedbackRoutine = null;
         }
     }
 }

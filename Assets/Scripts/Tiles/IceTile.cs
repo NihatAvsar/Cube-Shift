@@ -1,25 +1,19 @@
-using CubeShift.Player;
 using CubeShift.Core;
 using CubeShift.LevelDesign;
+using CubeShift.Player;
+using UnityEngine;
 
 namespace CubeShift.Tiles
 {
-    /// <summary>
-    /// Continues the player's previous movement direction until the ice lane ends.
-    /// </summary>
+    /// <summary>Carry the incoming direction. A dead end is not a successful slide.</summary>
     public sealed class IceTile : TileBase
     {
         public override TileEffectType EffectType => TileEffectType.Ice;
-
         protected override void HandlePlayerLanded(PlayerCubeController player)
         {
+            if (player.LastMoveDirection == Vector2Int.zero || !player.TryForcedMove(player.LastMoveDirection)) return;
             LevelManager.Instance?.RegisterObjective(LevelObjective.IceSlide);
-            if (player.LastMoveDirection == UnityEngine.Vector2Int.zero)
-            {
-                return;
-            }
-
-            player.TryForcedMove(player.LastMoveDirection);
+            GameplayFeedback.PlayIce();
         }
     }
 }

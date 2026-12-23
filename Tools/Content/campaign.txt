@@ -1,0 +1,699 @@
+# Cube Shift: The Atlas. Draw north at the top. See README.md for the legend.
+# draw each board by hand; numbers are persistent save IDs, not difficulty multipliers.
+
+@ 01 | First Turn
+hint: Roll to the exit. Every step tips the cube a quarter turn.
+design: A short elbow with a pause before the final turn. There is no input timer.
+map:
+__G
+__.
+S..
+
+@ 02 | Closing the Circuit
+hint: Yellow starts on the cube's right. Roll that way to put yellow underneath on the switch.
+design: A guaranteed first face match and a visible gate on the same line of travel.
+circuits:
+a button lamp Yellow
+A door lamp Yellow
+map:
+___G
+___A
+Sa..
+
+@ 03 | Side Entrance
+hint: Different routes meet at the green switch. Your route changes which face lands.
+design: A two-row yard puts an equally short correct and incorrect approach side by side.
+circuits:
+a button fern Green
+A door fern Green
+map:
+__AG
+..a_
+S.._
+
+@ 04 | Quarter Loop
+hint: A trip around a four-tile square brings you back to the same spot with a different face down.
+design: Going straight to the white contact cannot work. Return to it after an orientation-changing loop.
+circuits:
+a button chalk White
+A door chalk White
+map:
+__A.G
+..a__
+S..__
+
+@ 05 | Rest Stop
+hint: Pick your direction before entering the ice. You can turn again on the solid landing.
+design: The first slide and runway end at a dry elbow rather than at a cliff.
+map:
+___.G
+___._
+S=-:_
+
+@ 06 | Across the Cut
+hint: Roll straight onto the spring. It carries you two more cells in the same direction, over the gap.
+design: The first jump is approached from one direction; its landing opens onto a dry corner.
+map:
+_S__
+_.__
+_^__
+____
+_%..
+___G
+
+@ 07 | Sidewinder
+hint: The cube turns on the ice, too. Check its underside on the landing before approaching the purple switch.
+design: The long edge feeds a small orientation bay; a second approach to the contact is available without leaving the bay.
+circuits:
+a button cobalt Purple
+A door cobalt Purple
+map:
+___.AG
+__a.._
+S=-:._
+
+@ 08 | Homeward Signal
+hint: The switch is away from the exit. Use the loop around it to line up blue before returning to the gate.
+design: The player is briefly shown the locked exit, then travels away from it to unlock the return.
+circuits:
+a button beacon Blue
+A door beacon Blue
+map:
+A.G_
+.___
+S..a
+.._.
+_...
+
+@ 09 | Rivet Line
+hint: The exit needs a cracked rivet first. It holds under the cube, drops when you leave, and returns after your next move.
+design: The straight unbroken road reaches a sleeping exit. The riveted return loop introduces the objective checklist before the checkpoint.
+map:
+S...G
+._._.
+.!...
+
+@ 10 | Depot Dispatch
+hint: Set the yard switch before the ice. Once the spring launches you, there is no path back; use Undo if you left the switch dark.
+design: Yard, siding and loading platform form three readable beats. The final flight is one-way; a missed switch needs Undo or Restart rather than a walk back.
+circuits:
+a button dispatch Red
+A door dispatch Red
+map:
+_____%AG
+________
+_____^__
+a.___!__
+..S=-:__
+
+@ 11 | Tear Along the Seam
+hint: Unlike cracked floor, a fuse stays gone when you leave. Cross toward the exit; use Undo if you turn back too soon.
+design: A safe one-way crossing. There is no puzzle on the far bank until the player has seen the floor disappear.
+map:
+S.._
+__x_
+__..
+___G
+
+@ 12 | Seal the Envelope
+hint: The fuse crossing only carries you once. Open the far gate before leaving the near bank.
+design: The lock is visible before the player commits. An early crossing strands the player on the far bank, making undo useful.
+circuits:
+a button stamp White
+A door stamp White
+map:
+a..____
+.._____
+S.x.A.G
+
+@ 13 | Drawbridge
+hint: The pressure plate raises both bridge pieces. Step on the plate, then cross the new floor.
+design: Unlike a door, both segments of this path physically appear. No face matching is needed for this first plate.
+circuits:
+b plate span Any activate
+B bridge span Any off
+map:
+__BB.G
+__.
+S.b
+
+@ 14 | Counterweight
+hint: Bring red down on the pressure plate. The cube can come back to it through the square by the start.
+design: A colored plate on a side arm controls a bridge across the upper approach.
+circuits:
+b plate ballast Red activate
+B bridge ballast Red off
+map:
+__B.G
+__.._
+b..._
+.__._
+S..._
+
+@ 15 | Cold Return
+hint: The same ice works in both directions. Use one bank to set the switch and the other to reach the gate.
+design: A rail crossing with safe ends. The locked exit stays on the home bank; the far pocket gives room to rotate.
+circuits:
+a button ferry Purple
+A door ferry Purple
+map:
+_____..
+GA.__a.
+__.=--:
+__S____
+
+@ 16 | Polarity
+hint: One switch swaps the bridges. Cross the bridge that starts raised before flipping the pair.
+design: A complementary bridge pair makes toggle different from activate: one bridge lowers as its partner rises.
+circuits:
+b plate polar Any toggle
+Q bridge polar Any on
+B bridge polar Any off
+map:
+____b___
+____.___
+S.Q...BG
+
+@ 17 | Stepwell
+hint: The low tile beside the exit is two levels below it. Take the outside stairs; one roll changes height by at most one level.
+design: A low doorstep faces a high exit. The dry staircase around the perimeter is the only climbable route.
+map:
+S.G.
+.__.
+....
+heights:
+0022
+0__2
+0011
+
+@ 18 | Ferry House
+hint: There are two fuse crossings. Spend one going out and keep the other for the return.
+design: The colored plate is on the other bank, but the bridge and the goal are back home. The two crossings are not interchangeable twice.
+circuits:
+b plate ferry Red activate
+B bridge ferry Red off
+map:
+GB..x.b
+__._...
+__Sx...
+
+@ 19 | Door to Door
+hint: One gate hides a second switch. The second gate is back on the side where you started.
+design: Two nested locks with separate keys and turning pockets. Opening either switch is not a substitute for the other.
+circuits:
+a button inner Blue
+A door inner Blue
+b button outer Red
+B door outer Red
+map:
+G.B____
+__.____
+a...A.b
+..S__..
+_..__..
+
+@ 20 | Switchmaster
+hint: Press the near-bank switch before stepping onto the fuse. Undo an early crossing. On the far bank, use the corner to line up the plate.
+design: A fuse approach and a directed jump isolate the second bank. The final route needs both a gate and a raised bridge.
+circuits:
+a button kiln Red
+A door kiln Red
+b plate winch Blue activate
+B bridge winch Blue off
+map:
+a..___BG
+..S___A_
+__x___..
+__.^_%b.
+
+@ 21 | Double Dividend
+hint: One plate raises both bridges. Visit the small island with the key before taking the bridge to the exit.
+design: One signal fans out to separate islands. An opened second crossing does not mean its door is ready yet.
+circuits:
+a button stamp White
+A door stamp White
+b plate tide Purple activate
+B bridge tide Purple off
+map:
+a..__AG
+B____B_
+.._..._
+.Sb....
+
+@ 22 | Tuning Fork
+hint: Either switch opens the same gate. Choose the end of the fork that fits your cube.
+design: A deliberate choice between differently oriented keys for the same neutral gate. The nearer key need not be quicker.
+circuits:
+p button chime Red
+b button chime Purple
+A door chime Any
+map:
+___G___
+___A___
+p..._b.
+......_
+__S.___
+
+@ 23 | Glacier Switch
+hint: The slide ends on the switch itself. Set up the needed face before entering the ice.
+design: No turning room on the far end of the rail: the approach on the departure bank decides which face the plate sees.
+circuits:
+b plate piston Red activate
+B bridge piston Red off
+map:
+_____.G
+_____B_
+S..=-b_
+...__._
+
+@ 24 | Scrap Cycle
+hint: The fuse stays gone, but the cracked crossing comes back. Plan which one can carry a second trip.
+design: A temporary joint and a permanent joint share a junction. A key on the short bank sends the player back across the same seam.
+circuits:
+a button scrap Yellow
+A door scrap Yellow
+map:
+___A.G
+....__
+a..!.S
+.._x..
+
+@ 25 | Prism Relay
+hint: The fuse siding and the gate route meet before the spring. Check the exit's objectives before leaving that junction.
+design: A two-bank capstone: all seven mechanics have to be demonstrated. The main line and its lower glass siding rejoin before the jump.
+circuits:
+a button prism White
+A door prism White
+b plate beacon Green activate
+B bridge beacon Green off
+map:
+a.._______.G
+..S_______B_
+__!_______..
+__.....A^_%b
+__x_...___..
+__:=--._____
+
+@ 26 | Second Shift
+hint: The key bridge and the exit bridge cannot be up together. The plate in the middle can be used again.
+design: A home-bank toggle must be used twice: once to fetch a key and again to build the route through its door.
+circuits:
+a button hour Yellow
+A door hour Yellow
+b plate shift Any toggle
+B bridge shift Any off
+Q bridge shift Any on
+map:
+a.._____G
+..B.b.Q.A
+___.S.___
+
+@ 27 | Through Freight
+hint: The rail, spring and second rail all share one direction. Watch which face is down when the whole chain ends.
+design: One input can slide, jump a void, slide again, and press a remote plate. A recovery bay beyond the switch allows another approach.
+circuits:
+b plate freight Blue activate
+B bridge freight Blue off
+map:
+____G.._____
+______B.....
+__________..
+..S.=-^_=-b.
+..._________
+
+@ 28 | Quarter Deck
+hint: The turntable spins without changing the cube's underside. On your first approach, roll right off it to put green underneath.
+design: A face-gated one-cell runway makes the quarter-turn observable without a large search space. Replacing the pad with a normal floor makes the green lock unreachable even when its spin objective is removed.
+circuits:
+a button axis Green
+A door axis Green
+map:
+_____G
+____..
+SraA._
+heights:
+_____2
+____12
+00011_
+
+@ 29 | Coil Winder
+hint: You cannot turn in the middle of the ice crossing. Find the two dry approaches that lead to the two switches.
+design: Horizontal and vertical rails occupy the same ice tile. Independent keys at different track ends open a bridge and a gate in series.
+circuits:
+a button spindle Yellow
+A door spindle Yellow
+b plate warp Purple activate
+B bridge warp Purple off
+map:
+__b____
+__=____
+.S=--:a
+..=__..
+..:.___
+__.BAG_
+
+@ 30 | The Escapement
+hint: Each plate changes the bridge pair only once. Use the first to enter the middle bank, and the other to leave it.
+design: Two physically separate single-use toggles swap a complementary pair twice. The far release cannot be reached before the first swap.
+circuits:
+a plate clock Any toggle once
+b plate clock Green toggle once
+B bridge clock Any off
+Q bridge clock Any on
+map:
+_____b._G
+_____.._Q
+S.a.B.x..
+...__..._
+
+@ 31 | Glass Orchard
+hint: Spend one fuse to enter each orchard and keep another way out. The west key opens the east gate; the east plate raises the west exit.
+design: Five individually consumable crossings surround a central spine: three trips serve the west island, two the east. Burning them in the wrong order can strand the cube.
+circuits:
+a button west Yellow
+A door west Yellow
+b plate east White activate
+B bridge east White off
+map:
+a.__________
+..x...x..___
+..__._..._..
+..x.S__..Ab.
+..__._..._..
+..x...x..___
+B___________
+G___________
+
+@ 32 | Roofline
+hint: The high plate is close to the exit on the map, but the drop beneath it is too deep. Look for the middle terrace on the return.
+design: A cracked footbridge feeds a two-level ridge. The summit switch and exit bridge share a column but cannot be reached by dropping straight down.
+circuits:
+b plate ridge Purple activate
+B bridge ridge Purple off
+map:
+__b....
+__..._.
+G.B...x
+____._.
+S...!..
+heights:
+__22222
+__221_2
+0001111
+____1_1
+0000000
+
+@ 33 | Airlock
+hint: These switches want opposite faces. The turntable changes which way the next roll will tip the cube.
+design: Two close contacts and a pair of serial doors compress the orientation problem into one tiny chamber.
+circuits:
+a button over Blue
+A door over Blue
+b button under White
+B door under White
+map:
+____ABG
+__ra.__
+S...b__
+___.___
+
+@ 34 | Ghost Line
+hint: Either spring can land you on the same contact. Try the other approach if the face comes down wrong.
+design: Two orthogonal approaches jump onto the same colored target. The outside return path keeps a wrong launch recoverable.
+circuits:
+a button lens White
+A door lens White
+b button iris Yellow
+B door iris Yellow
+map:
+_GBA_
+.^_a.
+.___.
+.__^b
+S....
+
+@ 35 | Block Brake
+hint: A closed gate can stop a slide. When it does, turn off the rail to find the switch that opens the way through.
+design: The dead end on the eastbound rail is intentional. Without that brake the side switch cannot be approached on the first trip.
+circuits:
+a button brake Green
+A door brake Green
+map:
+%_^a._
+.__.._
+.__._G
+S==-A.
+
+@ 36 | Needle Thread
+hint: A spring skips the tile in the middle. Jump over the fuse now so it can carry you toward the gate on your return.
+design: An actual fuse sits under the trajectory instead of a void. A skipped middle tile must remain intact for the perpendicular exit.
+circuits:
+a button stitch Purple
+A door stitch Purple
+map:
+___G__
+___A__
+S.^x%a
+..__..
+
+@ 37 | Reverse Manifest
+hint: The exit is near the start, but the fuse is not. Check the objectives before taking the short way home.
+design: A deliberate palate cleanser about goal conditions rather than locks. The long lower arm and the short seam give two orders of operations.
+map:
+G..____
+!..x...
+S___.__
+...!!..
+
+@ 38 | Switchback Viaduct
+hint: Press the low switch before the first jump. Undo an early launch. Enter the return spring from the outside edge; its landing is a plate.
+design: Two opposite flights fold the route over itself. A low switch opens the last gate; the colored plate that raises its bridge is the second spring's actual landing, on the upper deck.
+circuits:
+a button gantry Red
+A door gantry Red
+b plate bus Yellow activate
+B bridge bus Yellow off
+map:
+__...__
+__..___
+GABb_^.
+_____:.
+a..__=.
+..S^_%.
+heights:
+__222__
+__22___
+2222_22
+_____11
+000__11
+0000_00
+
+@ 39 | Bascule Yard
+hint: Cross the raised bridge first. Lower it from the far bank and it will stop you at the exit junction.
+design: A deactivate-only plate has a useful purpose: the lowered bridge becomes the brake that makes a perpendicular rail exit possible.
+circuits:
+b plate bascule Yellow deactivate once
+B bridge bascule Yellow on
+map:
+___G__
+___.__
+.._.__
+.:=-BS
+.b____
+
+@ 40 | The Glassworks
+hint: The ice sends you out, but the fuse cuts that route behind you. Find the spring that carries you back toward the home gate.
+design: Seven required effects in a closed journey. The outbound rail and fuse feed the remote plate; a reverse launch is the way home.
+circuits:
+a button hearth Purple
+A door hearth Purple
+b plate glass Red activate
+B bridge glass Red off
+map:
+___BAG______
+___.________
+a..S.=-:x.b.
+.._!______..
+___.%_^.....
+
+@ 41 | Moon Clock
+hint: The three locks are all on the exit strip. Use the turntable to set up the next face as you work around the switches.
+design: A compact orientation problem with three independent keys and a common turning bay. The route order, not crossing a large map, determines par.
+circuits:
+a button hour Red
+A door hour Red
+b button minute Blue
+B door minute Blue
+c button second Purple
+C door second Purple
+map:
+____CBA.G
+_ra..____
+S..b.____
+__.c.____
+
+@ 42 | Arc Lamp
+hint: A shut door blocks a spring even when it is in the middle of the flight. Stop on the spring to reach the high switch first.
+design: With the door closed the pad is a step into a one-level ramp. A high turning pocket avoids repeated laps around the bottom bank for a face mismatch. After unlocking, the pad becomes an eastbound link.
+circuits:
+a button arc Purple
+A door arc Purple
+b plate lamp Red activate
+B bridge lamp Red off
+map:
+__.a.____
+__...____
+S..^Ab.BG
+.____..__
+...%_..__
+heights:
+__221____
+__211____
+000000000
+0____00__
+0000_00__
+
+@ 43 | Star Chart
+hint: Follow the three spokes. The north plate builds the east crossing; the east key opens the south arm; the south key opens the way home.
+design: A radial relay with three distinct circuits. A fast return rail on the north arm changes the arrival pose at the common hub.
+circuits:
+b plate north Blue activate
+B bridge north Blue off
+a button east Yellow
+A door east Yellow
+c button south White
+C door south White
+map:
+____b.___
+____..___
+____=____
+G.C.S.B.a
+____A__..
+___..__..
+___c.____
+
+@ 44 | Afterimage
+hint: The same spring can reach two islands. Visit the east key first, then approach the spring across the fuse to reach the north plate.
+design: One pad serves two perpendicular flights. The east island's return rail feeds a one-use northbound runway; the north island cannot send the cube back.
+circuits:
+a button image Purple
+A door image Purple
+b plate after Red activate
+B bridge after Red off
+map:
+__..____
+__.bBAG_
+________
+S..^_a..
+._.x__..
+...:=-..
+
+@ 45 | Negative Space
+hint: You cross the same toggle plate on the way to the key and back. It must react an odd number of times, not necessarily every time.
+design: A colored toggle in the only throat leading to the key. The island's loop lets the return contact differ from the outward one.
+circuits:
+p plate lens Blue toggle
+B bridge lens Blue off
+a button iris Green
+A door iris Green
+map:
+GAB..____
+____.____
+S...p..a.
+..__._...
+
+@ 46 | All Lights On
+hint: The first plate swaps the bridges. The far plate raises both at once, including the bridge home. The spring gets you off the first island.
+design: A one-shot toggle converts an inverse pair, then an activate plate latches both on. The exit is visible on the first island, but its key is on the last.
+circuits:
+t plate lights Purple toggle once
+b plate lights White activate
+B bridge lights Any off
+Q bridge lights Any on
+a button home Blue
+A door home Blue
+map:
+G_________
+A.^_%.__..
+.t.Q.S.B.a
+...__.._b.
+
+@ 47 | Shadow Step
+hint: Leave the center fuse toward the lower workshop. You will need both controls there; the spring can later jump the hole the fuse leaves.
+design: The spent central tile is an actual void on the final flight. The lower workshop feeds a powered return to the launch side, not directly to the goal.
+circuits:
+a button shadow Blue
+A door shadow Blue
+b plate step Purple activate
+B bridge step Purple off
+map:
+___S_____
+___._____
+..^x%AG__
+_B_._____
+..ar..b._
+_____..._
+
+@ 48 | Darkroom
+hint: Keep the home gate shut for the first slide. Build the upper return bridge before opening the gate and exposing the final rail.
+design: The tempting launch-side key can remove the only brake too early. The remote plate unlocks a separate fuse crossing home and the final bridge.
+circuits:
+a button shutter Red
+A door shutter Red
+b plate prism Green activate
+Q bridge prism Green off
+B bridge prism Green off
+map:
+.x.Q.b.____
+.___...____
+.___.._____
+a.S:=-A.BG_
+.._________
+
+@ 49 | Twilight Switchboard
+hint: The west and central plates control different bridge pairs. Watch which spans swap; get the north key before restoring the east exit path.
+design: The west toggle swaps its north/east spans; the central one swaps west/east spans. Their order matters: the colored hub can be crossed without switching.
+circuits:
+p plate amber Blue toggle
+B bridge amber Blue off
+Q bridge amber Blue on
+q plate violet Yellow toggle
+W bridge violet Yellow off
+V bridge violet Yellow on
+k button key White
+D door key White
+map:
+______k..____
+______.._____
+______W______
+q...B.p..QVDG
+..___..S.____
+
+@ 50 | Last Light
+hint: Cross the live bridge on the outward run. Before launching home, lower that bridge and power the last gate. Your final slide can then turn toward the light.
+design: A three-act relay: unlock the outbound rail, spend a fuse to reach two remote controls, use the turntable to line up the remote switches, then jump home. The bridge already crossed becomes the brake for the final climb. All eight objectives are witnessed.
+circuits:
+a button yard White
+A door yard White
+d button beacon Yellow
+D door beacon Yellow
+b plate horizon Red deactivate once
+B bridge horizon Red on
+map:
+______..DG___
+______.______
+a..___!______
+..S:==-BA...x
+..._________.
+.._.%_^..b...
+..__.____rd..
+........_.___
+heights:
+______2222___
+______1______
+000___1______
+0000000000000
+000_________0
+00_00_0000000
+00__0____0000
+00000000_0___

@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 63730f2875763d64291bf177d46883cb, type: 3}
+  m_Name: Level_28
+  m_EditorClassIdentifier: Assembly-CSharp::CubeShift.LevelDesign.LevelData
+  levelName: Level_28
+  displayName: "Quarter Deck"
+  displayNameTr: "Döner Güverte"
+  playerHint: "The turntable spins without changing the cube's underside. On your first approach, roll right off it to put green underneath."
+  playerHintTr: "Döner tabla küpü çevirir ama alt yüz değişmez. İlk gelişinde tabladan sağa yuvarlan; yeşil yüz alta gelecek."
+  parMoves: 7
+  width: 6
+  height: 3
+  tileSize: 1
+  startPosition: {x: 0, y: 0}
+  requiredObjectives: 130
+  tiles:
+  - coordinate: {x: 0, y: 0}
+    tileType: 2
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 1, y: 0}
+    tileType: 16
+    linkId: ""
+    heightLevel: 0
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 2, y: 0}
+    tileType: 6
+    linkId: "axis"
+    heightLevel: 0
+    requiredFace: 5
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 3, y: 0}
+    tileType: 7
+    linkId: "axis"
+    heightLevel: 1
+    requiredFace: 5
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 0}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 4, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 1
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 1}
+    tileType: 1
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  - coordinate: {x: 5, y: 2}
+    tileType: 3
+    linkId: ""
+    heightLevel: 2
+    requiredFace: 0
+    plateActivationMode: 0
+    startsActive: 1
+    singleUse: 0
+    note: ""
+  notes: "A face-gated one-cell runway makes the quarter-turn observable without a large search space. Replacing the pad with a normal floor makes the green lock unreachable even when its spin objective is removed."
+  verifiedSolution: "Right, Right, Right, Right, Up, Right, Up"

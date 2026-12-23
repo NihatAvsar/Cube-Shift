@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 365" role="img" aria-labelledby="t d">
+<title id="t">Cube Shift · Atlas</title>
+<desc id="d">İzometrik bir bölüm şeması. Küp başlangıçta; bakır döner tabla ve yeşil kilit ona eşlik ediyor. Bu bir oyun ekran görüntüsü değildir.</desc>
+<rect width="1040" height="365" rx="22" fill="#101e27"/>
+<path d="M526 28v305" stroke="#324854" stroke-width="1"/>
+<g fill="none" stroke="#233b46" stroke-width="1"><path d="M548 86h468m-468 172h468m-382-216v236m306-236v236" stroke-dasharray="2 7"/></g>
+<g font-family="DejaVu Sans,Arial,sans-serif">
+<text x="42" y="55" fill="#77dfc8" font-size="16" font-weight="700" letter-spacing="3">ATLAS  /  BULMACA</text>
+<text x="37" y="139" fill="#f1f5eb" font-size="84" font-weight="800" letter-spacing="-5">CUBE</text>
+<text x="37" y="213" fill="#f1f5eb" font-size="84" font-weight="800" letter-spacing="-5">SHIFT</text>
+<rect x="43" y="239" width="33" height="3" rx="1" fill="#77dfc8"/>
+<text x="42" y="279" fill="#c3d1cf" font-size="21">Bir sonraki yüzü düşün.</text>
+<text x="42" y="329" fill="#91a7ad" font-size="16" letter-spacing="1.5">50 BÖLÜM   /   5 KISIM</text>
+</g>
+<g transform="translate(653.15 142.62) scale(1.6923)" stroke-linejoin="round">
+<polygon points="-34.0,0.0 0.0,13.0 0.0,25.0 -34.0,12.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="0.0,13.0 34.0,0.0 34.0,12.0 0.0,25.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="-34.0,0.0 0.0,-13.0 34.0,0.0 0.0,13.0" fill="#80c9bf" stroke="#182d38" stroke-width="1.4"/>
+<path d="m-24.0 10.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<polygon points="-25.0,-4.0 0.0,6.0 0.0,-22.0 -25.0,-32.0" fill="#66ba93" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="0.0,6.0 25.0,-4.0 25.0,-32.0 0.0,-22.0" fill="#e2bb64" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="-25.0,-32.0 0.0,-42.0 25.0,-32.0 0.0,-22.0" fill="#70bbd4" stroke="#182d38" stroke-width="1.4"/>
+<ellipse cx="-8" cy="-34" rx="2.3" ry="1.2" fill="#25586b"/>
+<ellipse cx="8" cy="-30" rx="2.3" ry="1.2" fill="#25586b"/>
+<ellipse cx="-6.50" cy="-3.88" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="-18.00" cy="-8.48" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="-6.50" cy="-17.04" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="-18.00" cy="-21.64" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="-12.50" cy="-13.00" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="6.50" cy="-3.88" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="18.00" cy="-8.48" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="6.50" cy="-17.04" rx="1.55" ry="1.9" fill="#32453e"/>
+<ellipse cx="18.00" cy="-21.64" rx="1.55" ry="1.9" fill="#32453e"/>
+<polygon points="2.0,14.0 36.0,27.0 36.0,39.0 2.0,26.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="36.0,27.0 70.0,14.0 70.0,26.0 36.0,39.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="2.0,14.0 36.0,1.0 70.0,14.0 36.0,27.0" fill="#da9564" stroke="#182d38" stroke-width="1.4"/>
+<path d="m12.0 24.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<g transform="translate(36 14) scale(1 .43)" fill="none" stroke="#553d38" stroke-width="3"><path d="M-12 5a14 14 0 1 1 24 1l-6-2m6 2 3-6"/><circle r="2" fill="#553d38"/></g>
+<polygon points="38.0,28.0 72.0,41.0 72.0,53.0 38.0,40.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="72.0,41.0 106.0,28.0 106.0,40.0 72.0,53.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="38.0,28.0 72.0,15.0 106.0,28.0 72.0,41.0" fill="#8ece9f" stroke="#182d38" stroke-width="1.4"/>
+<path d="m48.0 38.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<ellipse cx="72" cy="28" rx="11" ry="4.5" fill="#447966" stroke="#c3f4c2" stroke-width="2"/>
+<polygon points="74.0,18.0 108.0,31.0 108.0,43.0 74.0,30.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="108.0,31.0 142.0,18.0 142.0,30.0 108.0,43.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="74.0,18.0 108.0,5.0 142.0,18.0 108.0,31.0" fill="#639681" stroke="#182d38" stroke-width="1.4"/>
+<path d="m84.0 28.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<polygon points="90.0,14.0 116.0,4.0 116.0,-26.0 90.0,-16.0" fill="#5d9c85" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="116.0,4.0 127.0,8.0 127.0,-22.0 116.0,-26.0" fill="#365e59" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="110.0,32.0 144.0,45.0 144.0,57.0 110.0,44.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="144.0,45.0 178.0,32.0 178.0,44.0 144.0,57.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="110.0,32.0 144.0,19.0 178.0,32.0 144.0,45.0" fill="#8199a0" stroke="#182d38" stroke-width="1.4"/>
+<path d="m120.0 42.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<polygon points="74.0,46.0 108.0,59.0 108.0,71.0 74.0,58.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="108.0,59.0 142.0,46.0 142.0,58.0 108.0,71.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="74.0,46.0 108.0,33.0 142.0,46.0 108.0,59.0" fill="#8199a0" stroke="#182d38" stroke-width="1.4"/>
+<path d="m84.0 56.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<polygon points="110.0,36.0 144.0,49.0 144.0,61.0 110.0,48.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="144.0,49.0 178.0,36.0 178.0,48.0 144.0,61.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="110.0,36.0 144.0,23.0 178.0,36.0 144.0,49.0" fill="#8199a0" stroke="#182d38" stroke-width="1.4"/>
+<path d="m120.0 46.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<polygon points="74.0,50.0 108.0,63.0 108.0,75.0 74.0,62.0" fill="#425c68" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="108.0,63.0 142.0,50.0 142.0,62.0 108.0,75.0" fill="#283e4d" stroke="#182d38" stroke-width="1.4"/>
+<polygon points="74.0,50.0 108.0,37.0 142.0,50.0 108.0,63.0" fill="#eccd89" stroke="#182d38" stroke-width="1.4"/>
+<path d="m84.0 60.0 8 3" fill="none" stroke="#8fb9b4" stroke-width="1.7"/>
+<polygon points="92.0,50.0 108.0,44.0 124.0,50.0 108.0,56.0" fill="#fff3bf" stroke="#9a824d" stroke-width="1.4"/>
+</g><path d="M557 295h450" stroke="#324854"/><text x="558" y="328" font-size="14" letter-spacing="1.7" fill="#8da5ad" font-family="DejaVu Sans,Arial,sans-serif">BÖLÜM ŞEMASI  /  28</text><text x="1006" y="328" text-anchor="end" font-size="15" fill="#e0d9c3" font-family="DejaVu Sans,Arial,sans-serif">Döner Güverte</text></svg>

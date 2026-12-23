@@ -1,4 +1,4 @@
-using System.Collections;
+using CubeShift.Core;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
@@ -6,501 +6,552 @@ using UnityEngine.SceneManagement;
 namespace CubeShift.Audio
 {
     /// <summary>
-    /// Persistent audio hub for music state changes, saved volume settings, mute, and UI/gameplay SFX.
-    /// Existing gameplay calls through CubeShiftAudio.Instance remain supported.
+    /// Persistent 2D audio. Three synchronized stems share one DSP transport across retries/scenes.
+    /// Short tactile cues play from a bounded, priority-aware pool; nothing is synthesized on a roll.
     /// </summary>
     [DefaultExecutionOrder(-10000)]
     public sealed class CubeShiftAudio : MonoBehaviour
     {
-        private const int SampleRate = 44100;
-        private const float ProceduralLoopSeconds = 16f;
-        private const float FallEffectSeconds = 0.55f;
+        private const string BankPath = "CubeShiftSound/contact-atlas";
         private const string MusicVolumeKey = "CubeShift.Audio.MusicVolume";
         private const string SfxVolumeKey = "CubeShift.Audio.SfxVolume";
         private const string MutedKey = "CubeShift.Audio.Muted";
-
         private static CubeShiftAudio instance;
 
-        [Header("Mixer (Optional)")]
+        [Header("Mixer (optional; exposed parameter is used only on a matching routed group)")]
         [SerializeField] private AudioMixer audioMixer;
         [SerializeField] private AudioMixerGroup musicMixerGroup;
         [SerializeField] private AudioMixerGroup sfxMixerGroup;
         [SerializeField] private string musicVolumeParameter = "MusicVolume";
         [SerializeField] private string sfxVolumeParameter = "SFXVolume";
 
-        [Header("Music Clips")]
+        [Header("Optional replacement music (default is the original adaptive score)")]
         [SerializeField] private AudioClip mainMenuMusic;
         [SerializeField] private AudioClip levelSelectMusic;
         [SerializeField] private AudioClip gameplayMusic;
-        [SerializeField, Min(0.05f)] private float crossfadeSeconds = 1.25f;
+        [SerializeField, Min(.05f)] private float crossfadeSeconds = AudioValues.FadeDefault;
 
-        [Header("SFX Clips")]
+        [Header("Optional replacement cues")]
         [SerializeField] private AudioClip uiClickClip;
         [SerializeField] private AudioClip uiBackClip;
         [SerializeField] private AudioClip uiSelectClip;
         [SerializeField] private AudioClip fallClip;
-
         [Header("Defaults")]
-        [SerializeField, Range(0f, 1f)] private float defaultMusicVolume = 0.72f;
-        [SerializeField, Range(0f, 1f)] private float defaultSfxVolume = 0.86f;
+        [SerializeField, Range(0,1)] private float defaultMusicVolume = AudioValues.MusicDefault;
+        [SerializeField, Range(0,1)] private float defaultSfxVolume = AudioValues.SfxDefault;
 
-        private AudioSource musicSourceA;
-        private AudioSource musicSourceB;
-        private AudioSource activeMusicSource;
-        private AudioSource sfxSource;
+        private readonly AudioClip[] clips = new AudioClip[(int)SoundId.Count];
+        private readonly AudioSource[] stems = new AudioSource[ClockworkBank.StemCount];
+        private readonly float[] stemGains = new float[ClockworkBank.StemCount];
+        private readonly AudioSource[] decks = new AudioSource[3]; // Only allocated for authored replacements.
+        private readonly int[] stateDeck = { -1,-1,-1 };
+        private readonly float[] deckGains = new float[3];
+        private readonly float[] renderedStems = { -1f,-1f,-1f };
+        private readonly float[] renderedDecks = { -1f,-1f,-1f };
+        private readonly AudioSource[] voices = new AudioSource[ScoreMix.VoiceCount];
+        private readonly float[] voiceGains = new float[ScoreMix.VoiceCount];
+        private readonly float[] voiceShares = new float[ScoreMix.VoiceCount];
+        private readonly float[] renderedVoices = { -1f,-1f,-1f };
+        private int activeVoices;
+        private bool lastMusicSilent, lastSfxSilent;
+        private readonly int[] priorities = new int[ScoreMix.VoiceCount];
+        private readonly double[] startedAt = new double[ScoreMix.VoiceCount];
+        private readonly double[] nextCueTime = new double[(int)SoundId.Count];
         private AudioListener fallbackListener;
-        private Coroutine crossfadeRoutine;
-        private MusicState currentMusicState = MusicState.MainMenu;
-        private float musicVolume;
-        private float sfxVolume;
-        private bool muted;
+        private ClockworkBank bank;
+        private ClockworkBank.Decoder decoder;
+        private float[] scorePcm;
+        private int writingStem, sampleOffset, nextRoll, chapter;
+        private Scene lastScene;
+        private bool hasScene;
+        private bool scoreReady, prefsDirty, started, musicViaMixer, sfxViaMixer, muted;
+        private bool transportRunning;
+        private volatile bool rebuildDevice;
+        private ScoreArc scoreArc;
+        private double transportStart;
+        private float musicVolume, sfxVolume, duck = 1f;
+        private double saveAfter, duckUntil, nextUiTime;
+        private MusicState state;
 
-        public static CubeShiftAudio Instance
-        {
-            get
-            {
-                EnsureExists();
-                return instance;
-            }
-        }
-
+        public static CubeShiftAudio Instance { get { EnsureExists(); return instance; } }
         public float MusicVolume => musicVolume;
         public float SfxVolume => sfxVolume;
         public bool Muted => muted;
+        public MusicState CurrentMusicState => state;
+        public bool ScoreReady => scoreReady;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        // Only the three SFX handles matter to a gameplay cue. Missing/unsupported clip
+        // assets are already handled by Cue; disabled or destroyed native sources are
+        // detectable before the optional feedback call enters Unity's audio API.
+        internal bool GameplayCueReady
+        {
+            get
+            {
+                if(!isActiveAndEnabled)return false;
+                if(muted || sfxVolume<=0f)return true;
+                for(int i=0;i<voices.Length;i++)if(voices[i]==null)return false;
+                return true;
+            }
+        }
+
+        // Wait until objects with authored inspector clips have had Awake; callers can still bootstrap
+        // immediately via Instance from an earlier scene Awake.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureExists()
         {
-            if (instance != null)
-            {
-                return;
-            }
-
-            CubeShiftAudio existing = FindAnyObjectByType<CubeShiftAudio>();
-            if (existing != null)
-            {
-                instance = existing;
-                return;
-            }
-
-            GameObject audioObject = new GameObject("CubeShiftAudio");
-            instance = audioObject.AddComponent<CubeShiftAudio>();
+            if (instance != null) return;
+            CubeShiftAudio authored = FindAnyObjectByType<CubeShiftAudio>();
+            if (authored != null) { instance = authored; return; }
+            new GameObject("CubeShiftAudio").AddComponent<CubeShiftAudio>();
         }
 
         private void Awake()
         {
-            if (instance != null && instance != this)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
+            if (instance != null && instance != this) { Destroy(gameObject); return; }
             instance = this;
             DontDestroyOnLoad(gameObject);
-            LoadSettings();
-            CreateSources();
-            EnsureAudibleListener();
-            ApplyVolumes();
+            musicVolume = AudioValues.ReadVolume(CampaignPreferences.GetFloat(MusicVolumeKey, defaultMusicVolume),
+                defaultMusicVolume, AudioValues.MusicDefault);
+            sfxVolume = AudioValues.ReadVolume(CampaignPreferences.GetFloat(SfxVolumeKey, defaultSfxVolume),
+                defaultSfxVolume, AudioValues.SfxDefault);
+            muted = AudioValues.ReadToggle(CampaignPreferences.GetInt(MutedKey, 0));
+            for (int i=0; i<stems.Length; i++)
+            {
+                stems[i] = Source(true);
+                stems[i].panStereo = ScoreMix.Pan(i);
+            }
+            for (int i=0; i<voices.Length; i++) voices[i] = Source(false);
+            ConfigureDeck(0, mainMenuMusic);
+            ConfigureDeck(1, levelSelectMusic != null ? levelSelectMusic : mainMenuMusic);
+            ConfigureDeck(2, gameplayMusic);
+            PrepareBank();
+        }
+
+        private AudioSource Source(bool music)
+        {
+            AudioSource source = gameObject.AddComponent<AudioSource>();
+            source.loop = music;
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.dopplerLevel = 0f;
+            source.volume = 0f;
+            source.priority = music ? 64 : 32;
+            source.outputAudioMixerGroup = music ? musicMixerGroup : sfxMixerGroup;
+            return source;
+        }
+
+        private void ConfigureDeck(int key, AudioClip overrideClip)
+        {
+            if (overrideClip == null) return;
+            for (int i=0; i<key; i++)
+                if (stateDeck[i] >= 0 && decks[stateDeck[i]].clip == overrideClip)
+                { stateDeck[key] = stateDeck[i]; return; }
+            stateDeck[key] = key;
+            decks[key] = Source(true);
+            decks[key].clip = overrideClip;
+        }
+
+        private void PrepareBank()
+        {
+            TextAsset asset = Resources.Load<TextAsset>(BankPath);
+            bool valid = asset != null && ClockworkBank.TryOpen(asset.bytes, out bank);
+            if (asset != null) Resources.UnloadAsset(asset); // The checked copy now belongs to the decoder.
+            if (!valid)
+            {
+                Debug.LogWarning("Cube Shift: Contact Atlas sound bank is missing or invalid. Authored clips remain available.", this);
+                return;
+            }
+            bool haveStems = true, missingCue = false;
+            for (int i=0; i<clips.Length; i++)
+            {
+                SoundId id = (SoundId)i;
+                int length = bank.SampleCount(id);
+                clips[i] = AudioClip.Create("Contact Atlas · " + id, length, 1, ClockworkBank.Rate, false);
+                if (clips[i] == null)
+                {
+                    if (i < stems.Length) haveStems = false;
+                    else missingCue = true;
+                    continue;
+                }
+                if (i < stems.Length) { stems[i].clip = clips[i]; continue; }
+                ClockworkBank.Decoder read = bank.Open(id);
+                float[] pcm = new float[length]; // Startup only. At most 1.48 s, freed after upload.
+                read.Read(pcm);
+                if (!clips[i].SetData(pcm, 0))
+                {
+                    missingCue = true;
+                    Destroy(clips[i]); clips[i] = null;
+                }
+            }
+            if (missingCue) Debug.LogWarning("Cube Shift: this audio device could not upload one or more contact cues.", this);
+            if (!haveStems)
+            {
+                ReleaseDecoder();
+                Debug.LogWarning("Cube Shift: this audio device could not allocate the complete score.", this);
+                return;
+            }
+            scorePcm = new float[ClockworkBank.StemSamples]; // One shared 1.76 MiB staging buffer, released after warmup.
+            decoder = bank.Open(SoundId.Room);
+        }
+
+        // Finite startup job: keep long score decoding off the first scene frame, without invoking any
+        // Unity object APIs on a background/audio thread. At 24 kHz each 4,800-sample block is complete.
+        private void PrepareSomeScore()
+        {
+            if (bank == null) return;
+            double deadline = Time.realtimeSinceStartupAsDouble + .0015;
+            int blocks = 0;
+            do
+            {
+                int count = decoder.Read(scorePcm, sampleOffset, ClockworkBank.ChunkSamples);
+                sampleOffset += count;
+                // Full-track SetData is also valid on Web audio backends that ignore partial-upload offsets.
+                if (count != ClockworkBank.ChunkSamples ||
+                    (sampleOffset == ClockworkBank.StemSamples && !clips[writingStem].SetData(scorePcm, 0)))
+                {
+                    ReleaseDecoder();
+                    Debug.LogWarning("Cube Shift: score upload was interrupted. Contact cues remain available.", this);
+                    return;
+                }
+                if (sampleOffset == ClockworkBank.StemSamples)
+                {
+                    sampleOffset = 0;
+                    if (++writingStem == stems.Length)
+                    {
+                        ReleaseDecoder();
+                        scoreReady = true;
+                        StartTransport();
+                        return;
+                    }
+                    decoder = bank.Open((SoundId)writingStem);
+                }
+            }
+            while (++blocks < 16 && Time.realtimeSinceStartupAsDouble < deadline);
+        }
+
+        private void ReleaseDecoder() { decoder = default; bank = null; scorePcm = null; }
+
+        private void StartTransport()
+        {
+            if (!scoreReady || transportRunning) return;
+            double now=AudioSettings.dspTime;
+            if (double.IsNaN(now) || double.IsInfinity(now)) return;
+            transportStart = now + .10;
+            scoreArc.Schedule(transportStart);
+            for (int i=0; i<stems.Length; i++)
+            {
+                stems[i].Stop();
+                stems[i].timeSamples = scoreArc.LoopFrame;
+                stems[i].PlayScheduled(transportStart);
+            }
+            transportRunning = true;
         }
 
         private void OnEnable()
         {
-            SceneManager.sceneLoaded += HandleSceneLoaded;
-        }
-
-        private void OnDisable()
-        {
-            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            if (instance != this) return;
+            SceneManager.sceneLoaded += OnScene;
+            AudioSettings.OnAudioConfigurationChanged += OnDeviceChanged;
+            if (started) { Activate(SceneManager.GetActiveScene()); StartTransport(); }
         }
 
         private void Start()
         {
-            PlayMusicForScene(SceneManager.GetActiveScene());
+            if (instance != this) return;
+            started = true;
+            Activate(SceneManager.GetActiveScene());
+            RefreshRouting();
+            UpdateMix(1f, true);
         }
 
-        public void PlayMusicState(MusicState state, bool instant = false)
+        private void OnDisable()
         {
-            currentMusicState = state;
-            AudioClip clip = GetClipForState(state);
-            if (clip == null)
-            {
-                clip = CreateProceduralMusicLoop(state);
-            }
+            SceneManager.sceneLoaded -= OnScene;
+            AudioSettings.OnAudioConfigurationChanged -= OnDeviceChanged;
+            if (instance != this) return;
+            StopSources(stems); StopSources(voices); StopSources(decks);
+            transportRunning = false;
+            if (fallbackListener != null) fallbackListener.enabled = false;
+            hasScene = false;
+            FlushSettings();
+        }
 
-            CrossfadeTo(clip, instant ? 0f : crossfadeSeconds);
+        private static void StopSources(AudioSource[] sources)
+        {
+            for (int i=0; i<sources.Length; i++) if (sources[i] != null) sources[i].Stop();
+        }
+
+        private void OnDestroy()
+        {
+            if (instance != this) return;
+            instance = null;
+            DisposeGenerated();
+        }
+
+        private void OnDeviceChanged(bool deviceWasChanged)
+        {
+            // The OS may invalidate script-created PCM (e.g. a new HDMI/USB output). Coalesce callbacks
+            // and rebuild on the next main-thread tick, even when a previous warmup had not finished.
+            rebuildDevice = true;
+        }
+
+        private void DisposeGenerated()
+        {
+            ReleaseDecoder();
+            for (int i=0; i<clips.Length; i++)
+            {
+                if (clips[i] != null) Destroy(clips[i]);
+                clips[i] = null;
+            }
+        }
+
+        private void RestoreDevice()
+        {
+            rebuildDevice = false;
+            transportRunning = false; scoreReady = false;
+            StopSources(stems); StopSources(voices); StopSources(decks);
+            for (int i=0; i<stems.Length; i++) stems[i].clip = null;
+            for (int i=0; i<voices.Length; i++) voices[i].clip = null;
+            DisposeGenerated();
+            writingStem = sampleOffset = activeVoices = 0;
+            for (int i=0; i<3; i++) { renderedStems[i] = renderedVoices[i] = renderedDecks[i] = -1f; }
+            lastMusicSilent = !(muted || musicVolume <= 0f);
+            lastSfxSilent = !(muted || sfxVolume <= 0f);
+            PrepareBank();
+            RefreshRouting();
+        }
+
+        private void OnScene(Scene scene, LoadSceneMode mode)
+        {
+            // An additive utility/camera scene need not change the musical state of the active level.
+            if (mode == LoadSceneMode.Single || scene == SceneManager.GetActiveScene()) Activate(scene);
+        }
+
+        private void Activate(Scene scene)
+        {
+            if (!scene.IsValid() || (hasScene && scene == lastScene)) return;
+            lastScene = scene; hasScene = true;
+            int stage = CampaignRules.SceneNumber(scene.name);
+            chapter = Mathf.Clamp((stage-1) / CampaignRules.ChapterSize,0,4);
+            EnsureAudibleListener();
+            PlayMusicState(scene.name.StartsWith("Level_", System.StringComparison.Ordinal)
+                || scene.name.StartsWith("CubeShift_", System.StringComparison.Ordinal)
+                ? MusicState.Gameplay : MusicState.MainMenu);
+        }
+
+        /// <summary>Let browsing a chapter hint at its instrumentation without restarting or unmuting.</summary>
+        public void PreviewChapter(int zeroBased) { chapter = Mathf.Clamp(zeroBased,0,4); }
+
+        public void PlayMusicState(MusicState value, bool instant = false)
+        {
+            if ((uint)value > (uint)MusicState.Gameplay) return;
+            state = value;
+            scoreArc.SetSceneState(state,chapter);
+            // Re-selecting an existing room never restarts its music (even during a previous fade).
+            if (instant) UpdateMix(1f, true);
+        }
+
+        private void Update()
+        {
+            if (rebuildDevice) RestoreDevice();
+            PrepareSomeScore();
+            if (scoreReady && !transportRunning) StartTransport();
+            if (transportRunning) scoreArc.Observe(AudioSettings.dspTime);
+            // Same interpolation coefficient on ALL lanes: every in-between mix is a convex blend.
+            float t = AudioValues.FadeWeight(Time.unscaledDeltaTime,crossfadeSeconds);
+            UpdateMix(t, false);
+            if (activeVoices != 0) UpdateVoiceLevels(PlayingMask(), -1, false);
+            if (prefsDirty && Time.unscaledTimeAsDouble >= saveAfter) FlushSettings();
+        }
+
+        private void UpdateMix(float t, bool instant)
+        {
+            LevelManager level = state == MusicState.Gameplay ? LevelManager.Instance : null;
+            int required = level != null && level.ActiveLevel != null ? (int)level.ActiveLevel.RequiredObjectives : 0;
+            ScoreMix mix = ScoreMix.For(state, required, level != null ? (int)level.CompletedObjectives : 0,
+                level != null ? level.MoveCount : 0, Time.timeScale <= 0f, level != null && level.IsLevelComplete, chapter, scoreArc.Section);
+            float targetDuck = Time.unscaledTimeAsDouble < duckUntil ? .52f : 1f;
+            if (instant) duck = targetDuck;
+            else duck = Mathf.MoveTowards(AudioValues.Level(duck,1f), targetDuck, AudioValues.Delta(Time.unscaledDeltaTime) *
+                (targetDuck < duck ? 8f : .95f));
+            float bus = (musicViaMixer ? 1f : musicVolume) * ScoreMix.MusicGain * duck;
+            bool silence = muted || musicVolume <= 0f;
+            int replacement = stateDeck[(int)state];
+            mix.Advance(stemGains,deckGains,replacement,t);
+            float transportFade = transportRunning
+                ? AudioValues.Level((float)((AudioSettings.dspTime - transportStart) / .18)) : 0f;
+            for (int i=0; i<stems.Length; i++)
+            {
+                if (stems[i] == null) continue;
+                WriteVolume(stems[i], stemGains[i] * bus * transportFade, ref renderedStems[i]);
+                if (lastMusicSilent != silence) stems[i].mute = silence;
+            }
+            for (int i=0; i<decks.Length; i++)
+            {
+                AudioSource source = decks[i];
+                if (source == null) continue;
+                float target = i == replacement ? 1f : 0f;
+                WriteVolume(source, deckGains[i] * bus, ref renderedDecks[i]);
+                if (lastMusicSilent != silence) source.mute = silence;
+                if (target > 0f && !source.isPlaying) source.Play();
+                else if (target == 0f && deckGains[i] < .0003f && source.isPlaying) source.Stop();
+            }
+            lastMusicSilent = silence;
+        }
+
+        private static void WriteVolume(AudioSource source, float value, ref float rendered)
+        {
+            value=AudioValues.Level(value);
+            if (!AudioValues.Finite(rendered) || Mathf.Abs(value-rendered) > .000025f || (value == 0f && rendered != 0f))
+            { source.volume = value; rendered = value; }
         }
 
         public void SetMusicVolume(float value)
         {
-            musicVolume = Mathf.Clamp01(value);
-            SaveSettings();
-            ApplyVolumes();
+            value = AudioValues.Level(value,AudioValues.Level(musicVolume,AudioValues.MusicDefault));
+            if (Mathf.Approximately(musicVolume, value)) return;
+            musicVolume = value; ChangedSettings();
         }
 
         public void SetSfxVolume(float value)
         {
-            sfxVolume = Mathf.Clamp01(value);
-            SaveSettings();
-            ApplyVolumes();
+            value = AudioValues.Level(value,AudioValues.Level(sfxVolume,AudioValues.SfxDefault));
+            if (Mathf.Approximately(sfxVolume, value)) return;
+            sfxVolume = value; ChangedSettings();
         }
 
         public void SetMuted(bool value)
         {
-            muted = value;
-            SaveSettings();
-            ApplyVolumes();
+            if (muted == value) return;
+            muted = value; ChangedSettings();
         }
+        public void ToggleMute() => SetMuted(!muted);
 
-        public void ToggleMute()
+        private void ChangedSettings()
         {
-            SetMuted(!muted);
+            CampaignPreferences.SetFloat(MusicVolumeKey, musicVolume);
+            CampaignPreferences.SetFloat(SfxVolumeKey, sfxVolume);
+            CampaignPreferences.SetInt(MutedKey, muted ? 1 : 0);
+            prefsDirty = true;
+            saveAfter = Time.unscaledTimeAsDouble + .45; // Avoid a synchronous disk save on every slider pixel.
+            RefreshRouting();
+            UpdateMix(0f, false); // Apply mute/volume to BOTH sides of an ongoing fade immediately.
         }
 
-        public void PlayUIClick()
+        private void FlushSettings() { if (prefsDirty) { CampaignPreferences.Save(); prefsDirty = false; } }
+        private void OnApplicationPause(bool paused) { if (paused) FlushSettings(); }
+        private void OnApplicationQuit() => FlushSettings();
+
+        private void RefreshRouting()
         {
-            PlaySfx(uiClickClip != null ? uiClickClip : CreateToneClip("UI Click", 680f, 0.08f, 0.18f));
+            // Exposed mixer and per-source fallback are alternatives, never two multipliers for the slider.
+            musicViaMixer = SetExposed(musicMixerGroup, musicVolumeParameter, musicVolume);
+            sfxViaMixer = SetExposed(sfxMixerGroup, sfxVolumeParameter, sfxVolume);
+            UpdateVoiceLevels(PlayingMask(), -1, true);
         }
 
-        public void PlayUIBack()
+        private int PlayingMask()
         {
-            PlaySfx(uiBackClip != null ? uiBackClip : CreateToneClip("UI Back", 360f, 0.11f, 0.16f));
+            int mask = 0;
+            for (int i=0; i<voices.Length; i++) if (voices[i] != null && voices[i].isPlaying) mask |= 1 << i;
+            return mask;
         }
 
-        public void PlayUISelect()
+        private void UpdateVoiceLevels(int mask, int startingSeat, bool instant)
         {
-            PlaySfx(uiSelectClip != null ? uiSelectClip : CreateToneClip("UI Select", 920f, 0.1f, 0.14f));
+            activeVoices = mask;
+            float scale = VoicePolicy.Scale(mask, priorities);
+            bool silence = muted || sfxVolume <= 0f;
+            float bus = ScoreMix.SfxBusGain * (sfxViaMixer ? 1f : sfxVolume);
+            for (int i=0; i<voices.Length; i++)
+            {
+                if (voices[i] == null) continue;
+                float target = (mask & (1 << i)) != 0 ? VoicePolicy.Weight(priorities[i]) * scale : 0f;
+                // New contacts get their attack; when a peer ends, let the remaining tail rise slowly
+                // instead of pumping. A voice is always at or below its fair share of the bus.
+                float current=AudioValues.Level(voiceShares[i]);
+                voiceShares[i] = instant || i == startingSeat || target <= current ? target
+                    : Mathf.MoveTowards(current, target, AudioValues.Delta(Time.unscaledDeltaTime)*5f);
+                WriteVolume(voices[i], bus * voiceShares[i] * voiceGains[i], ref renderedVoices[i]);
+                if (lastSfxSilent != silence) voices[i].mute = silence;
+            }
+            lastSfxSilent = silence;
         }
 
-        public void PlayFall()
+        private bool SetExposed(AudioMixerGroup group, string parameter, float volume)
         {
-            PlaySfx(fallClip != null ? fallClip : CreateFallClip());
+            if (!started || audioMixer == null || group == null || group.audioMixer != audioMixer ||
+                string.IsNullOrWhiteSpace(parameter)) return false;
+            return audioMixer.SetFloat(parameter, 20f * Mathf.Log10(Mathf.Max(.0001f, volume)));
         }
 
+        public void PlayUIClick() => Cue(SoundId.Click, 2, .075, uiClickClip, true);
+        public void PlayUIBack() => Cue(SoundId.Back, 2, .075, uiBackClip, true);
+        public void PlayUISelect() => Cue(SoundId.Select, 2, .11, uiSelectClip, true);
+        public void PlayFall() { Duck(.5); Cue(SoundId.Fall, 3, .24, fallClip); }
+        public void PlayWin() { Duck(.80); Cue(SoundId.Win, 4, .46); }
+        public void PlayIce() => Cue(SoundId.Ice, 1, .24);
+        public void PlayJump() => Cue(SoundId.Jump, 2, .16);
+        public void PlayFracture() => Cue(SoundId.Fracture, 2, .09);
+        public void PlaySwitch() => Cue(SoundId.Switch, 2, .08);
+        public void PlayReject() => Cue(SoundId.Reject, 1, .28);
+        public void PlayUndo() => Cue(SoundId.Undo, 2, .13);
+        public void PlayTurntable() => Cue(SoundId.Turntable, 2, .12);
         public void PlayRoll()
         {
-            PlaySfx(CreateRollClip());
+            SoundId id = (SoundId)((int)SoundId.RollA + nextRoll);
+            nextRoll = (nextRoll + 1) % 3;
+            Cue(id, 0, .05);
+        }
+        private void Duck(double seconds)
+        {
+            // Silent SFX shouldn't change the mix for a player who turned off contact sounds.
+            if (!muted && sfxVolume > 0f) duckUntil = System.Math.Max(duckUntil, Time.unscaledTimeAsDouble + seconds);
         }
 
-        public void PlayWin()
+        private void Cue(SoundId id, int priority, double cooldown, AudioClip authored = null, bool ui = false)
         {
-            PlaySfx(CreateWinClip());
-        }
-
-        private static AudioClip CreateRollClip()
-        {
-            float duration = 0.08f;
-            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
-            float[] samples = new float[sampleCount];
-            for (int index = 0; index < sampleCount; index++)
-            {
-                float progress = index / (float)sampleCount;
-                float envelope = Mathf.Sin(progress * Mathf.PI) * (1f - progress);
-                float time = index / (float)SampleRate;
-                float freq = Mathf.Lerp(120f, 60f, progress);
-                samples[index] = Mathf.Sin(Mathf.PI * 2f * freq * time) * envelope * 0.55f;
-            }
-
-            AudioClip clip = AudioClip.Create("Cube Roll", sampleCount, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
-        private static AudioClip CreateWinClip()
-        {
-            float duration = 0.8f;
-            int sampleCount = Mathf.CeilToInt(SampleRate * duration);
-            float[] samples = new float[sampleCount];
-            float[] frequencies = new float[] { 261.63f, 329.63f, 392.00f, 523.25f };
-            for (int index = 0; index < sampleCount; index++)
-            {
-                float time = index / (float)SampleRate;
-                float sum = 0f;
-                for (int n = 0; n < frequencies.Length; n++)
-                {
-                    float noteStartTime = n * 0.12f;
-                    if (time >= noteStartTime)
-                    {
-                        float noteTime = time - noteStartTime;
-                        float noteEnvelope = Mathf.Max(0f, 1f - noteTime * 2.2f);
-                        sum += Mathf.Sin(Mathf.PI * 2f * frequencies[n] * noteTime) * noteEnvelope * 0.25f;
-                    }
-                }
-                samples[index] = sum;
-            }
-
-            AudioClip clip = AudioClip.Create("Victory Fanfare", sampleCount, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
+            if (muted || sfxVolume <= 0f) return;
+            double now = Time.unscaledTimeAsDouble;
+            int k = (int)id;
+            if (now < nextCueTime[k] || (ui && now < nextUiTime)) return;
+            AudioClip clip = authored != null ? authored : clips[k];
+            if (!PlayPooled(clip, 1f, priority, now)) return;
+            nextCueTime[k] = now + cooldown;
+            if (ui) nextUiTime = now + .065;
         }
 
         public void PlaySfx(AudioClip clip, float volumeScale = 1f)
         {
-            if (clip == null || muted)
-            {
-                return;
-            }
-
-            CreateSources();
-            EnsureAudibleListener();
-            sfxSource.PlayOneShot(clip, Mathf.Clamp01(volumeScale) * sfxVolume);
+            if (!muted && sfxVolume > 0f) PlayPooled(clip, AudioValues.Level(volumeScale), 2, Time.unscaledTimeAsDouble);
         }
 
-        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        private bool PlayPooled(AudioClip clip, float gain, int priority, double now)
         {
-            EnsureAudibleListener();
-            PlayMusicForScene(scene);
-        }
-
-        private void PlayMusicForScene(Scene scene)
-        {
-            if (scene.name.StartsWith("Level_"))
-            {
-                PlayMusicState(MusicState.Gameplay);
-                return;
-            }
-
-            PlayMusicState(MusicState.MainMenu);
-        }
-
-        private void CreateSources()
-        {
-            if (musicSourceA == null)
-            {
-                musicSourceA = gameObject.AddComponent<AudioSource>();
-                ConfigureMusicSource(musicSourceA);
-            }
-
-            if (musicSourceB == null)
-            {
-                musicSourceB = gameObject.AddComponent<AudioSource>();
-                ConfigureMusicSource(musicSourceB);
-            }
-
-            if (activeMusicSource == null)
-            {
-                activeMusicSource = musicSourceA;
-            }
-
-            if (sfxSource == null)
-            {
-                sfxSource = gameObject.AddComponent<AudioSource>();
-                sfxSource.loop = false;
-                sfxSource.playOnAwake = false;
-                sfxSource.spatialBlend = 0f;
-                sfxSource.outputAudioMixerGroup = sfxMixerGroup;
-            }
-        }
-
-        private void ConfigureMusicSource(AudioSource source)
-        {
-            source.loop = true;
-            source.playOnAwake = false;
-            source.spatialBlend = 0f;
-            source.outputAudioMixerGroup = musicMixerGroup;
-        }
-
-        private void CrossfadeTo(AudioClip clip, float duration)
-        {
-            CreateSources();
-            if (activeMusicSource.clip == clip && activeMusicSource.isPlaying)
-            {
-                activeMusicSource.volume = EffectiveMusicVolume();
-                return;
-            }
-
-            if (crossfadeRoutine != null)
-            {
-                StopCoroutine(crossfadeRoutine);
-            }
-
-            crossfadeRoutine = StartCoroutine(CrossfadeRoutine(clip, duration));
-        }
-
-        private IEnumerator CrossfadeRoutine(AudioClip nextClip, float duration)
-        {
-            AudioSource from = activeMusicSource;
-            AudioSource to = activeMusicSource == musicSourceA ? musicSourceB : musicSourceA;
-
-            to.clip = nextClip;
-            to.time = 0f;
-            to.volume = 0f;
-            to.Play();
-
-            float startFromVolume = from.isPlaying ? from.volume : 0f;
-            float targetVolume = EffectiveMusicVolume();
-            if (duration <= 0f)
-            {
-                from.Stop();
-                from.volume = 0f;
-                to.volume = targetVolume;
-                activeMusicSource = to;
-                crossfadeRoutine = null;
-                yield break;
-            }
-
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float eased = Mathf.SmoothStep(0f, 1f, t);
-                from.volume = Mathf.Lerp(startFromVolume, 0f, eased);
-                to.volume = Mathf.Lerp(0f, targetVolume, eased);
-                yield return null;
-            }
-
-            from.Stop();
-            from.volume = 0f;
-            to.volume = targetVolume;
-            activeMusicSource = to;
-            crossfadeRoutine = null;
-        }
-
-        private AudioClip GetClipForState(MusicState state)
-        {
-            return state switch
-            {
-                MusicState.MainMenu => mainMenuMusic,
-                MusicState.LevelSelect => levelSelectMusic != null ? levelSelectMusic : mainMenuMusic,
-                MusicState.Gameplay => gameplayMusic,
-                _ => mainMenuMusic
-            };
-        }
-
-        private void LoadSettings()
-        {
-            musicVolume = PlayerPrefs.GetFloat(MusicVolumeKey, defaultMusicVolume);
-            sfxVolume = PlayerPrefs.GetFloat(SfxVolumeKey, defaultSfxVolume);
-            muted = PlayerPrefs.GetInt(MutedKey, 0) == 1;
-        }
-
-        private void SaveSettings()
-        {
-            PlayerPrefs.SetFloat(MusicVolumeKey, musicVolume);
-            PlayerPrefs.SetFloat(SfxVolumeKey, sfxVolume);
-            PlayerPrefs.SetInt(MutedKey, muted ? 1 : 0);
-            PlayerPrefs.Save();
-        }
-
-        private void ApplyVolumes()
-        {
-            float music = EffectiveMusicVolume();
-            if (activeMusicSource != null)
-            {
-                activeMusicSource.volume = music;
-            }
-
-            if (sfxSource != null)
-            {
-                sfxSource.volume = muted ? 0f : sfxVolume;
-            }
-
-            SetMixerVolume(musicVolumeParameter, musicVolume);
-            SetMixerVolume(sfxVolumeParameter, sfxVolume);
-        }
-
-        private float EffectiveMusicVolume()
-        {
-            return muted ? 0f : musicVolume;
-        }
-
-        private void SetMixerVolume(string parameter, float linearVolume)
-        {
-            if (audioMixer == null || string.IsNullOrWhiteSpace(parameter))
-            {
-                return;
-            }
-
-            float value = muted ? 0.0001f : Mathf.Clamp(linearVolume, 0.0001f, 1f);
-            audioMixer.SetFloat(parameter, Mathf.Log10(value) * 20f);
+            if (clip == null || gain <= 0f) return false;
+            int playing = PlayingMask();
+            // Important events may replace an older/lower-priority click. Rolls never interrupt a win.
+            int seat = VoicePolicy.Choose(playing, priority, priorities, startedAt);
+            if (seat < 0) return false;
+            AudioSource source = voices[seat];
+            source.Stop();
+            source.clip = clip;
+            priorities[seat] = priority; startedAt[seat] = now; voiceGains[seat] = gain;
+            UpdateVoiceLevels(playing | (1 << seat), seat, false);
+            source.Play();
+            return true;
         }
 
         private void EnsureAudibleListener()
         {
+            // Scene boundary only, never on a contact/click. All shipping scenes already have a listener.
             AudioListener[] listeners = FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude);
-            bool hasOtherActiveListener = false;
-            foreach (AudioListener listener in listeners)
-            {
-                if (listener != null && listener != fallbackListener && listener.enabled && listener.gameObject.activeInHierarchy)
-                {
-                    hasOtherActiveListener = true;
-                    break;
-                }
-            }
-
-            if (fallbackListener == null)
-            {
-                fallbackListener = gameObject.AddComponent<AudioListener>();
-            }
-
-            fallbackListener.enabled = !hasOtherActiveListener;
-        }
-
-        private static AudioClip CreateProceduralMusicLoop(MusicState state)
-        {
-            int sampleCount = Mathf.CeilToInt(SampleRate * ProceduralLoopSeconds);
-            float[] samples = new float[sampleCount];
-            int[] mainNotes = state == MusicState.Gameplay
-                ? new[] { 0, 2, 7, 9, 7, 2, -3, 2 }
-                : new[] { 0, 4, 7, 11, 7, 4, 2, 9 };
-            float baseFrequency = state == MusicState.Gameplay ? 164.81f : 196f;
-            float pulseRate = state == MusicState.LevelSelect ? 1.35f : 1.05f;
-
-            for (int index = 0; index < sampleCount; index++)
-            {
-                float time = index / (float)SampleRate;
-                float beat = time * pulseRate;
-                int noteIndex = Mathf.FloorToInt(beat) % mainNotes.Length;
-                float noteProgress = beat - Mathf.Floor(beat);
-                float frequency = baseFrequency * Mathf.Pow(2f, mainNotes[noteIndex] / 12f);
-                float envelope = Mathf.SmoothStep(0f, 1f, Mathf.Min(noteProgress * 4f, 1f))
-                    * (1f - Mathf.SmoothStep(0.62f, 1f, noteProgress));
-
-                float pad = Mathf.Sin(Mathf.PI * 2f * frequency * 0.5f * time) * 0.18f;
-                float glass = Mathf.Sin(Mathf.PI * 2f * frequency * 1.5f * time) * envelope * 0.07f;
-                float pulse = Mathf.Sin(Mathf.PI * 2f * frequency * time) * envelope * 0.11f;
-                samples[index] = (pad + glass + pulse) * 0.72f;
-            }
-
-            AudioClip clip = AudioClip.Create($"Cube Shift {state} Procedural Loop", sampleCount, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
-        private static AudioClip CreateToneClip(string name, float frequency, float seconds, float gain)
-        {
-            int sampleCount = Mathf.CeilToInt(SampleRate * seconds);
-            float[] samples = new float[sampleCount];
-            for (int index = 0; index < sampleCount; index++)
-            {
-                float progress = index / (float)sampleCount;
-                float envelope = 1f - Mathf.SmoothStep(0.15f, 1f, progress);
-                float time = index / (float)SampleRate;
-                samples[index] = Mathf.Sin(Mathf.PI * 2f * frequency * time) * envelope * gain;
-            }
-
-            AudioClip clip = AudioClip.Create(name, sampleCount, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
-        }
-
-        private static AudioClip CreateFallClip()
-        {
-            int sampleCount = Mathf.CeilToInt(SampleRate * FallEffectSeconds);
-            float[] samples = new float[sampleCount];
-            for (int index = 0; index < sampleCount; index++)
-            {
-                float progress = index / (float)sampleCount;
-                float time = index / (float)SampleRate;
-                float frequency = Mathf.Lerp(520f, 85f, progress);
-                float envelope = 1f - Mathf.SmoothStep(0.15f, 1f, progress);
-                float wobble = Mathf.Sin(Mathf.PI * 2f * 18f * time) * 0.08f;
-                samples[index] = Mathf.Sin(Mathf.PI * 2f * (frequency + wobble * frequency) * time) * envelope * 0.75f;
-            }
-
-            AudioClip clip = AudioClip.Create("Cube Fall", sampleCount, 1, SampleRate, false);
-            clip.SetData(samples, 0);
-            return clip;
+            bool hasSceneListener = false;
+            for (int i=0; i<listeners.Length; i++)
+                if (listeners[i] != fallbackListener && listeners[i].isActiveAndEnabled)
+                { hasSceneListener = true; break; }
+            if (!hasSceneListener && fallbackListener == null) fallbackListener = gameObject.AddComponent<AudioListener>();
+            if (fallbackListener != null) fallbackListener.enabled = !hasSceneListener;
         }
     }
 }

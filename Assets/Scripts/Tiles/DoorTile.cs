@@ -8,7 +8,7 @@ namespace CubeShift.Tiles
     /// <summary>
     /// A floor cell that blocks entry while closed and becomes walkable when opened.
     /// </summary>
-    public sealed class DoorTile : TileBase
+    public sealed class DoorTile : ReversibleTile
     {
         [SerializeField] private bool startsOpen;
         [SerializeField] private Transform doorVisual;
@@ -21,10 +21,22 @@ namespace CubeShift.Tiles
         private Vector3 closedScale;
 
         public bool IsOpen => isOpen;
+        public override int CaptureTurnState() => isOpen ? 1 : 0;
+        public override void RestoreTurnState(int state) { SetOpenImmediate(state != 0); }
         public override TileEffectType EffectType => TileEffectType.Door;
 
         private void Awake()
         {
+            // Legacy gates used a five-cube-tall wall, hiding the tile beyond it.
+            if (doorVisual != null && doorVisual.parent == transform && Mathf.Abs(doorVisual.lossyScale.y) > 1.5f)
+            {
+                Vector3 scale = doorVisual.localScale;
+                scale.y *= 0.78f / Mathf.Abs(doorVisual.lossyScale.y);
+                doorVisual.localScale = scale;
+                Vector3 position = doorVisual.localPosition;
+                position.y = 0.5f + scale.y * 0.5f;
+                doorVisual.localPosition = position;
+            }
             closedScale = doorVisual != null ? doorVisual.localScale : Vector3.one;
             SetOpenImmediate(startsOpen);
         }
@@ -79,6 +91,8 @@ namespace CubeShift.Tiles
 
         private void SetOpenImmediate(bool open)
         {
+            if (animationRoutine != null) StopCoroutine(animationRoutine);
+            animationRoutine = null;
             isOpen = open;
             if (doorVisual != null)
             {
