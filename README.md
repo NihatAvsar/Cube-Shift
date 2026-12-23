@@ -8,6 +8,18 @@ Cube Shift, her yuvarlanışta dörtte bir tur dönen bir küple oynanan **3B ma
 
 **50 bölüm · 5 kısım · Unity 6000.4.9f1 · İngilizce ve Türkçe**
 
+## Oyun içi ekran görüntüleri
+
+Unity'de oynanırken alınan gerçek ekran görüntüleri.
+
+### 17. bölüm — Stepwell
+
+![Stepwell: farklı yüksekliklerdeki karolar ve küp](Docs/screenshots/17-stepwell.png)
+
+### 26. bölüm — Second Shift
+
+![Second Shift: renkli düğmeler, köprü ve kilitli hedef](Docs/screenshots/26-second-shift.png)
+
 ## Oyundan tasarım önizlemeleri
 
 Aşağıdaki çizimler projenin gerçek bölüm verilerinden ve C# ile oluşturulan oyun geometrilerinden üretilmiştir; Unity Play Mode ekran görüntüsü değildir.

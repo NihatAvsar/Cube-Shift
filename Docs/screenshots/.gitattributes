@@ -1,0 +1,2 @@
+# Keep documentation screenshots directly available for README rendering.
+*.png -filter -diff -merge -text
